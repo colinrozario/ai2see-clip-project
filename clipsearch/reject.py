@@ -1,22 +1,20 @@
 """cp3: reject requests that have no matching evidence (status NOT_FOUND).
 
-Rule ("weakest-word test"). Take the frame that retrieval would return, and the view of it that
-best matches the request. For every content word w of the request, compare
+Shipped rule: MAIN-OBJECT TEST (NOTES C3.5).
+  1. Extract the request's main object phrase with a small rule-based chunker: the first noun phrase,
+     or, when the subject is a generic person ("a person", "someone", "a man"), the thing that
+     person wears / carries / rides / pushes / holds ("... wearing a bright yellow motorcycle helmet"
+     -> "bright yellow motorcycle helmet"). Requests about a generic person doing something have no
+     main object and are never rejected.
+  2. Take the frame retrieval would return and score the phrase alone against that frame's views:
+     evidence = max over views of cos(view, phrase).
+  3. NOT_FOUND if evidence < OBJECT_TAU.
+Short noun phrases are what SigLIP is trained on, so the phrase score is far less affected by the
+rest of a long request than the full-query score is. The test deliberately ignores small details
+(colours of clothing, shoes, patterns), which the 256 px views cannot resolve (NOTES C3.4).
 
-    delta(w) = cos(view, request) - cos(view, request with w deleted)
-
-If the frame really shows what w describes, deleting w makes the text fit the frame *worse*
-(delta >= 0). If the frame fits *better* without w (delta < 0), w names something the frame does
-not show: an absent object ("a cyclist" in an empty gym) or a wrong detail ("yellow" for a white
-bus). The request is rejected when its weakest word is clearly unsupported:
-
-    min_w delta(w) < REJECT_TAU   ->  NOT_FOUND
-
-Why this signal: absolute similarity cannot separate absent from present requests (absent ones
-score 0.08-0.18, genuine ones from 0.11), because a near-match still matches the scene and most
-of the words. The weakest-word test asks about each detail separately, relative to the same frame,
-so the scene and the request's length cancel out. Threshold and design were chosen on a separate
-calibration set (D01-D10, P01-P10, N01-N12), never on the evaluation queries (NOTES C3.3).
+Earlier rule kept for the record, NOT used: weakest-word test (`weakest_word`), which failed on the
+held-out queries (NOTES C3.3-C3.4).
 """
 
 from __future__ import annotations
@@ -25,8 +23,8 @@ import re
 
 import numpy as np
 
-REJECT_TAU = -0.012  # midpoint of the calibration gap between genuine (>= -0.0114) and absent (<= -0.0127)
-REJECT_DEFAULT = None  # rule failed on the held-out queries (NOTES C3.4): disabled until a better one is validated
+OBJECT_TAU = 0.105  # midpoint of the calibration gap: lowest genuine 0.109, highest rejected absent 0.100 (NOTES C3.5)
+REJECT_TAU = -0.012  # weakest-word rule (not used; failed on held-out, NOTES C3.4)
 
 STOP = set(
     "a an the of on in at to from with and or its his her their into onto near next by beside behind across past "
@@ -59,3 +57,43 @@ def weakest_word(view_emb: np.ndarray, text: str, encode) -> tuple[float, str | 
         if d < worst:
             worst, worst_w = d, w
     return (float(worst), worst_w) if worst_w is not None else (0.0, None)
+
+
+# ---- main-object test (shipped) -------------------------------------------------------------
+
+GENERIC = r"(?:person|people|someone|somebody|man|woman|men|women|pedestrian|individual|customer|figure|child|kid|boy|girl)"
+# words that end the main noun phrase: prepositions, conjunctions and common verbs/participles
+VERBS = (r"riding|walking|driving|bending|reaching|getting|sitting|standing|lying|leaning|hanging|carrying|holding|"
+         r"wearing|pushing|pulling|crossing|moving|running|passing|shooting|playing|reading|crouched|parked|seated|"
+         r"set|placed|stacked|clasped|going|coming|entering|leaving|looking|talking|waving|picking|putting|opening|"
+         r"resting|down|up|far")
+BREAK = (r"\b(?:on|in|at|beside|near|next|across|past|toward|towards|with|behind|between|through|over|under|along|"
+         r"beyond|from|of|into|onto|by|against|while|above|that|who|which|as|and|is|are|" + VERBS + r")\b|,")
+CARRY = r"\b(?:wearing|carrying|holding|riding|pushing|pulling|with)\s+"
+QUANT = r"^(?:rows?|stacks?|piles?|groups?|pairs?|lines?|bunch|couple|set)\s+of\s+"
+ART = r"^(?:a|an|the|some|two|three|its|his|her|their)\s+"
+BODY = r"(?:\w+\s+)*(?:hands?|arms?|head|back|feet|foot|hair|face|legs?)"
+
+
+def _noun_phrase(s: str) -> str:
+    s = re.sub(ART, "", s.strip(" ,."), flags=re.I)
+    s = re.sub(ART, "", re.sub(QUANT, "", s, flags=re.I), flags=re.I)
+    return re.split(BREAK, s, maxsplit=1, flags=re.I)[0].strip(" ,.")
+
+
+def main_object(text: str) -> str | None:
+    """Main object phrase of a request (lead-ins and temporal clauses already removed), or None."""
+    h = _noun_phrase(text)
+    if not h or re.fullmatch(GENERIC, h.split()[-1], re.I):
+        # generic person as subject: test what they wear / carry / ride / push / hold, else nothing
+        m = re.search(CARRY + r"(.*)", text, re.I)
+        h = (_noun_phrase(m.group(1)) or None) if m else None
+    if h and re.fullmatch(BODY, h, re.I):
+        return None  # body parts ("his hands") are not objects that can be absent
+    return h
+
+
+def object_evidence(views: np.ndarray, phrase: str, encode) -> float:
+    """max over views of cos(view, phrase); views [V, D] L2-normalised, encode(text) -> [D]."""
+    e = encode(phrase)
+    return float((views @ (e / max(float(np.linalg.norm(e)), 1e-12))).max())

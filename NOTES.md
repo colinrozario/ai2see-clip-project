@@ -400,3 +400,54 @@ The calibration set was unrepresentative. Its absent requests changed the *main*
 Query length is **not** the cause: among the genuine evaluation queries, the correlation between the number of content words and the weakest-word value is −0.04.
 
 Decision: the rule is kept in the code (`clipsearch/reject.py`) for the record but **disabled by default** (`REJECT_DEFAULT = None`), so `main.py` still produces the cp2 answers.
+
+## C3.5 Second rule: main-object test (designed after C3.4, calibration only)
+
+**What changed in the method, and why.** C3.4 showed that small details (shoe colour, a pattern, a tiny hydrant's colour) cannot be verified at 256 px, so testing every word rejects genuine requests.
+The four absent evaluation-style cases in the brief's description ("absent objects or events", "near-matches with incorrect details") suggested testing only the thing the request is *about*.
+The new rule tests only the request's **main object** and ignores the details.
+
+**Calibration set enlarged before choosing the rule**, so that it looks like the official requests: long, detail-rich genuine requests and long absent requests.
+- P11–P18: genuine, with small details such as striped track pants, ripped jeans, drink cans and a newspaper.
+- N13–N18: absent, such as a wheelchair, a green pickup truck, a child with a red balloon, pizza boxes, a cowboy hat, a guitar.
+
+All 14 were checked on the baseline's answer frames, and labels were added. Calibration is now 46 queries: 28 with evidence (23 located by retrieval) and 18 absent.
+
+**Rule** (`clipsearch/reject.py`):
+1. A small rule-based chunker extracts the main object phrase: the first noun phrase. If the subject is a generic person ("a person", "someone", "a man"), it takes what that person wears, carries, rides, pushes or holds.
+   Body parts are ignored. Requests about a generic person with nothing worn or carried have **no main object and are never rejected**.
+   Examples (from calibration): "orange boom lift", "dark blue folding chairs", "black backpack", "white cowboy hat", "none" for "a man in a dark coat reading a newspaper…".
+2. Score that phrase on its own against the views of the frame retrieval would return: `evidence = max_v cos(view_v, phrase)`.
+3. Return **NOT_FOUND if evidence < 0.105**.
+
+**Signals compared for step 2** (calibration, the 19 genuine vs 12 absent queries that have a main object; "AUC" = how well the signal ranks genuine above absent, 1.0 = perfect):
+- phrase cosine at the returned frame: AUC 0.76;
+- maximum within ±2 s: 0.75;
+- maximum over the returned video: 0.73;
+- z-score against the collection or the other videos: 0.64–0.69;
+- colour-swap check on the phrase: no usable gap. A white car is out-ranked by grey (−0.025) and a dark blue bag by black (−0.024), while the absent cases score −0.011 to −0.033.
+
+The plain phrase cosine at the returned frame was kept.
+
+**Threshold.** Sweep on calibration (46 queries):
+
+| τ | 0.090 | 0.100 | **0.105** | 0.110 | 0.120 | 0.130 |
+|---|---|---|---|---|---|---|
+| correct | 26 | 28 | **28** | 26 | 28 | 30 |
+| absent rejected / 18 | 3 | 5 | **5** | 5 | 8 | 12 |
+| genuine lost / 23 | 0 | 0 | **0** | 2 | 3 | 5 |
+
+0.105 is the midpoint between the highest rejected absent case (0.0995, red balloon) and the lowest genuine one (0.1088, orange boom lift).
+τ = 0.13 scores 2 more on calibration, but it loses 5 genuine matches. Two things decided against it:
+- Most real requests are genuine (16 of the 20 evaluation requests, and every earlier checkpoint's request).
+- The brief stresses that rejecting genuine requests costs positive-retrieval points.
+
+So the operating point is chosen for **zero genuine losses on calibration**, not for the maximum calibration score.
+
+Calibration result: 28/46 correct (baseline 23/46): 5 of 18 false matches rejected, 0 genuine matches lost.
+
+**Known blind spots, accepted before evaluation:**
+- Absent *details* on a present object are not caught, for example "large red bus" when the bus is white (N09), or "a person in a red jacket" (N08).
+- Absent things done by a generic person are not caught either (N03, N13).
+
+**τ = 0.105 was fixed before the 20 evaluation queries were scored with this rule.** The evaluation queries were seen once before, in C3.4, which is why C3.5 is reported as a second, post-hoc design.

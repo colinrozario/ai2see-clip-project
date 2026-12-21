@@ -12,7 +12,7 @@ import numpy as np
 from .action import action_bonus, is_action_query, view_motion
 from .device import pick_device
 from .model import Encoder
-from .reject import REJECT_DEFAULT, weakest_word
+from .reject import OBJECT_TAU, main_object, object_evidence
 from .temporal import allowed_mask, parse
 
 LEAD_IN = re.compile(
@@ -83,7 +83,7 @@ ACTION_LAG_S = 0.5    # one sample at 2 fps (consecutive frames)
 
 class Searcher:
     def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True,
-                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=REJECT_DEFAULT):
+                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=OBJECT_TAU):
         self.index = index
         self.reject_tau = reject_tau  # None disables NOT_FOUND (== cp2 behaviour)
         self.action_weight = action_weight  # 0 disables the action-aware term (== cp1 behaviour)
@@ -131,21 +131,20 @@ class Searcher:
         return rank, debug
 
     def evidence(self, text: str, i: int) -> tuple[float, str | None]:
-        """Weakest-word test (clipsearch/reject.py) on frame i's best-matching view."""
+        """Main-object test (clipsearch/reject.py): (evidence, phrase); +inf if there is no main object."""
         tq = parse(text) if self.temporal else parse("")
-        main = clean_query(tq.main if tq.relation else text)
-        q = self.enc.encode_query(main)
-        q = q / np.linalg.norm(q)
-        views = self.index.emb[i]
-        return weakest_word(views[int((views @ q).argmax())], main, self.enc.encode_query)
+        phrase = main_object(clean_query(tq.main if tq.relation else text))
+        if phrase is None:
+            return float("inf"), None
+        return object_evidence(self.index.emb[i], phrase, self.enc.encode_query), phrase
 
     def answer(self, qid: str, text: str) -> dict:
         rank, debug = self.ranked(text)
         i = int(np.argmax(rank))
         self.last_debug = debug
         if self.reject_tau is not None:
-            ev, word = self.evidence(text, i)
-            debug.append(f"weakest word {word!r}: {ev:+.4f} (reject below {self.reject_tau})")
+            ev, phrase = self.evidence(text, i)
+            debug.append(f"main object {phrase!r}: evidence {ev:.4f} (reject below {self.reject_tau})")
             if ev < self.reject_tau:
                 return {"id": qid, "status": "NOT_FOUND"}
         return {"id": qid, "status": "FOUND", "video_id": str(self.index.video_ids[i]),

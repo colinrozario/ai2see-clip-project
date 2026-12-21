@@ -1,0 +1,166 @@
+{
+ "rule": "main-object",
+ "tau": 0.105,
+ "rows": [
+  {
+   "id": "Q01",
+   "present": true,
+   "hit": true,
+   "ev": 0.1795671284198761,
+   "phrase": "indoor waiting area",
+   "frame": "V1@45.5"
+  },
+  {
+   "id": "Q02",
+   "present": true,
+   "hit": true,
+   "ev": 0.162256121635437,
+   "phrase": "large white bus",
+   "frame": "V2@19"
+  },
+  {
+   "id": "Q03",
+   "present": true,
+   "hit": true,
+   "ev": 0.1328379213809967,
+   "phrase": "bicycle",
+   "frame": "V2@34"
+  },
+  {
+   "id": "Q04",
+   "present": true,
+   "hit": true,
+   "ev": null,
+   "phrase": null,
+   "frame": "V1@35"
+  },
+  {
+   "id": "Q05",
+   "present": true,
+   "hit": true,
+   "ev": null,
+   "phrase": null,
+   "frame": "V2@51.5"
+  },
+  {
+   "id": "Q06",
+   "present": true,
+   "hit": true,
+   "ev": 0.09955491125583649,
+   "phrase": "camouflage-pattern backpack",
+   "frame": "V1@31"
+  },
+  {
+   "id": "Q07",
+   "present": true,
+   "hit": true,
+   "ev": 0.08494998514652252,
+   "phrase": "small red fire hydrant",
+   "frame": "V2@48"
+  },
+  {
+   "id": "Q08",
+   "present": true,
+   "hit": true,
+   "ev": 0.069051094353199,
+   "phrase": "silver drink dispensers",
+   "frame": "V3@47"
+  },
+  {
+   "id": "Q09",
+   "present": true,
+   "hit": true,
+   "ev": 0.14525626599788666,
+   "phrase": "orange snack packets",
+   "frame": "V4@51"
+  },
+  {
+   "id": "Q10",
+   "present": true,
+   "hit": true,
+   "ev": null,
+   "phrase": null,
+   "frame": "V3@8.5"
+  },
+  {
+   "id": "Q11",
+   "present": true,
+   "hit": true,
+   "ev": null,
+   "phrase": null,
+   "frame": "V4@27.5"
+  },
+  {
+   "id": "Q12",
+   "present": true,
+   "hit": true,
+   "ev": null,
+   "phrase": null,
+   "frame": "V3@53.5"
+  },
+  {
+   "id": "Q13",
+   "present": true,
+   "hit": true,
+   "ev": null,
+   "phrase": null,
+   "frame": "V4@9.5"
+  },
+  {
+   "id": "Q14",
+   "present": false,
+   "hit": false,
+   "ev": 0.09119749814271927,
+   "phrase": "cyclist",
+   "frame": "V3@50"
+  },
+  {
+   "id": "Q15",
+   "present": true,
+   "hit": true,
+   "ev": 0.1322898119688034,
+   "phrase": "small freestanding sign",
+   "frame": "V1@51.5"
+  },
+  {
+   "id": "Q16",
+   "present": false,
+   "hit": false,
+   "ev": 0.10909576714038849,
+   "phrase": "bright yellow school bus",
+   "frame": "V2@22"
+  },
+  {
+   "id": "Q17",
+   "present": true,
+   "hit": true,
+   "ev": 0.12632064521312714,
+   "phrase": "light-colored handbag",
+   "frame": "V1@25"
+  },
+  {
+   "id": "Q18",
+   "present": false,
+   "hit": false,
+   "ev": 0.044917453080415726,
+   "phrase": "bright yellow motorcycle helmet",
+   "frame": "V4@59.5"
+  },
+  {
+   "id": "Q19",
+   "present": true,
+   "hit": false,
+   "ev": 0.0963580310344696,
+   "phrase": "exchange",
+   "frame": "V4@54"
+  },
+  {
+   "id": "Q20",
+   "present": false,
+   "hit": false,
+   "ev": 0.0860743299126625,
+   "phrase": "red bicycle",
+   "frame": "V1@33"
+  }
+ ]
+}
