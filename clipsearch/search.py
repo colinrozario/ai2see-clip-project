@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .action import action_bonus, is_action_query, view_motion
 from .device import pick_device
 from .model import Encoder
 from .temporal import allowed_mask, parse
@@ -75,9 +76,16 @@ def smooth(scores: np.ndarray, segments: dict, window: int) -> np.ndarray:
     return out
 
 
+ACTION_WEIGHT = 0.0   # set after the cp2 evaluation (NOTES C2.3)
+ACTION_LAG_S = 1.0
+
+
 class Searcher:
-    def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True):
+    def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True,
+                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S):
         self.index = index
+        self.action_weight = action_weight  # 0 disables the action-aware term (== cp1 behaviour)
+        self.action_lag = max(1, int(round(action_lag_s * index.fps)))
         self.temporal = temporal
         self.resid = resid
         m = index.manifest["model"]
@@ -85,19 +93,31 @@ class Searcher:
         self.agg = agg
         self.window = max(1, int(round(smooth_s * index.fps)) | 1)  # odd window in frames
 
-    def frame_scores(self, text: str) -> np.ndarray:
+    def view_sims(self, text: str) -> np.ndarray:
         q = self.enc.encode_query(clean_query(text))
         sims = self.index.emb @ q  # [N, V]
         if self.resid:
             sims = sims + self.resid * (self.index.resid @ q)
-        return aggregate_views(sims, self.index.view_names, self.agg)
+        return sims
+
+    def frame_scores(self, text: str) -> np.ndarray:
+        return aggregate_views(self.view_sims(text), self.index.view_names, self.agg)
 
     def ranked(self, text: str) -> tuple[np.ndarray, list]:
         """Per-frame ranking score (-inf where a temporal constraint excludes the frame)."""
         tq = parse(text) if self.temporal else parse("")
         debug: list = []
-        raw = self.frame_scores(tq.main if tq.relation else text)
-        rank = 0.5 * (raw + smooth(raw, self.index.segments, self.window))
+        main_text = tq.main if tq.relation else text
+        sims = self.view_sims(main_text)
+        raw = aggregate_views(sims, self.index.view_names, self.agg)
+        if self.action_weight > 0 and is_action_query(main_text):
+            # Momentary action: reward change in the best-matching view and do not smooth,
+            # since averaging with neighbours favours the static plateau around the action.
+            motion = view_motion(self.index.emb, sims.argmax(1), self.index.segments, self.action_lag)
+            rank = raw + action_bonus(raw, motion, self.index.segments, self.action_weight)
+            debug.append(f"action query: weight {self.action_weight}, lag {self.action_lag} samples, no smoothing")
+        else:
+            rank = 0.5 * (raw + smooth(raw, self.index.segments, self.window))
         if tq.relation:
             ent = {e: smooth(self.frame_scores(e), self.index.segments, self.window) for e in tq.entities}
             mask = allowed_mask(tq, ent, self.index.segments, self.index.times, debug)

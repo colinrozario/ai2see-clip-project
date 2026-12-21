@@ -21,10 +21,12 @@ def ok(vid, t, wins):
 
 ap = argparse.ArgumentParser()
 ap.add_argument("indexes", nargs="+")
-ap.add_argument("--agg", default="max")
+ap.add_argument("--agg", default="mean_full_max")
 ap.add_argument("--smooth", default="1.0")
 ap.add_argument("--resid", default="0")
 ap.add_argument("--temporal", default="1")
+ap.add_argument("--action", default="0", help="comma list of action weights (0 = cp1 behaviour)")
+ap.add_argument("--lag", type=float, default=1.0, help="action lag in seconds")
 ap.add_argument("--views", default=None, help="comma list of view-name prefixes to keep, e.g. full,s1")
 ap.add_argument("--stride", type=int, default=1, help="keep every k-th indexed frame (emulates a lower fps)")
 args = ap.parse_args()
@@ -44,10 +46,10 @@ for idx_dir in args.indexes:
             n = int((index.video_ids == v).sum()); index.segments[v] = (pos, pos + n); pos += n
     s = None
     for agg in args.agg.split(","):
-        for sm, rs in [(float(x), float(y)) for x in args.smooth.split(",") for y in args.resid.split(",")]:
+        for sm, rs, aw in [(float(x), float(y), float(z)) for x in args.smooth.split(",") for y in args.resid.split(",") for z in args.action.split(",")]:
             if s is None:
                 s = Searcher(index, agg=agg, smooth_s=sm)
-            s.resid = rs; s.temporal = args.temporal == '1'; s.agg, s.window = agg, max(1, int(round(sm * index.fps)) | 1)
+            s.resid = rs; s.temporal = args.temporal == '1'; s.action_weight = aw; s.action_lag = max(1, int(round(args.lag * index.fps))); s.agg, s.window = agg, max(1, int(round(sm * index.fps)) | 1)
             hits, rows, seps = 0, [], []
             for q in queries:
                 a = s.answer(q["id"], q["text"])
@@ -62,4 +64,4 @@ for idx_dir in args.indexes:
                 hits += h
                 rows.append(f"{q['id']}:{'+' if h else '-'}{a['video_id']}@{a['time_s']:g}" + ("" if h else f"(r{first_ok})"))
             m = index.manifest
-            print(f"{Path(idx_dir).name + (f'/k{args.stride}' if args.stride > 1 else '') + (f'/{args.views}' if args.views else ''):<22} agg={agg:<13} sm={sm} rs={rs} hits={hits}/{len(queries)} sep={np.mean(seps):+.2f} | " + " ".join(rows))
+            print(f"{Path(idx_dir).name + (f'/k{args.stride}' if args.stride > 1 else '') + (f'/{args.views}' if args.views else ''):<22} agg={agg:<13} sm={sm} aw={aw} hits={hits}/{len(queries)} sep={np.mean(seps):+.2f} | " + " ".join(rows))
