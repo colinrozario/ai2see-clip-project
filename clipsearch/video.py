@@ -7,7 +7,7 @@ of the supplied MP4 even for variable-frame-rate files or a non-zero start PTS.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
@@ -44,45 +44,48 @@ class SampledFrame:
 
 @dataclass
 class VideoInfo:
-    width: int
-    height: int
-    fps: float
-    duration_s: float
-    n_frames_decoded: int
+    width: int = 0
+    height: int = 0
+    fps: float = 0.0
+    duration_s: float = 0.0
+    n_frames_decoded: int = 0
+    n_frames_sampled: int = 0
+    extra: dict = field(default_factory=dict)
 
 
-def sample_frames(path: str | Path, fps: float) -> tuple[list[SampledFrame], VideoInfo]:
-    """Decode the whole video once and keep the first frame at or after each
-    target time on a uniform grid of `fps` samples per second (0, 1/fps, 2/fps, ...).
+def iter_sampled_frames(path: str | Path, fps: float, info: VideoInfo) -> Iterator[SampledFrame]:
+    """Decode the video once, yielding the first frame at or after each target time on a
+    uniform grid of `fps` samples per second (0, 1/fps, 2/fps, ...). Streaming keeps memory
+    flat regardless of video length. `info` is filled in as decoding proceeds.
 
-    Every frame is decoded (H.264 inter-frames need their references anyway); only
-    the kept frames are converted to RGB, which is the expensive step.
+    Every frame is decoded (H.264 inter-frames need their references anyway); only kept
+    frames are converted to RGB, which is the expensive step.
     """
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
         stream.codec_context.thread_type = "AUTO"
         tb = float(stream.time_base) if stream.time_base else None
-        start_pts = stream.start_time if stream.start_time is not None else None
+        start_pts = stream.start_time or 0
+        rate = float(stream.average_rate) if stream.average_rate else 30.0
 
         step = 1.0 / fps
         next_t = 0.0
-        kept: list[SampledFrame] = []
         idx = -1
         last_t = 0.0
         for frame in container.decode(stream):
             idx += 1
-            if frame.pts is None or tb is None:
-                t = frame.time if frame.time is not None else idx / float(stream.average_rate or 30)
+            if frame.pts is not None and tb is not None:
+                t = (frame.pts - start_pts) * tb
             else:
-                t = (frame.pts - (start_pts or 0)) * tb
+                t = idx / rate
             last_t = t
-            # small tolerance so a frame at exactly k/fps (float jitter) is kept
-            if t + 1e-6 >= next_t:
-                kept.append(SampledFrame(round(float(t), 3), idx, frame.to_ndarray(format="rgb24")))
-                # advance to the next grid point after t (skips grid points inside long gaps)
-                while next_t <= t + 1e-6:
+            if t + 1e-6 >= next_t:  # tolerance: keep a frame sitting exactly on k/fps
+                rgb = frame.to_ndarray(format="rgb24")
+                info.height, info.width = rgb.shape[:2]
+                info.n_frames_sampled += 1
+                yield SampledFrame(round(float(t), 3), idx, rgb)
+                while next_t <= t + 1e-6:  # next grid point after t
                     next_t += step
-        rate = float(stream.average_rate) if stream.average_rate else (idx + 1) / max(last_t, 1e-6)
-        h, w = (kept[0].rgb.shape[:2]) if kept else (stream.height, stream.width)
-        info = VideoInfo(width=w, height=h, fps=rate, duration_s=round(last_t + 1.0 / rate, 3), n_frames_decoded=idx + 1)
-    return kept, info
+        info.fps = rate
+        info.n_frames_decoded = idx + 1
+        info.duration_s = round(float(last_t) + 1.0 / rate, 3)

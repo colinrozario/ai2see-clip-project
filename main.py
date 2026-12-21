@@ -16,6 +16,10 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--videos", required=True, help="Folder of videos named by video ID (e.g. V1.mp4)")
     pi.add_argument("--out", required=True, help="Output index directory")
     pi.add_argument("--device", default="auto", help="auto | cuda | cpu")
+    pi.add_argument("--model", default=None, help="OpenCLIP model name (default: see clipsearch/model.py)")
+    pi.add_argument("--pretrained", default=None, help="OpenCLIP pretrained tag")
+    pi.add_argument("--fps", type=float, default=None, help="Sampling rate in frames per second (default 2)")
+    pi.add_argument("--views", default=None, choices=["full", "s1", "s2"], help="Multi-view crop set (default s2)")
 
     ps = sub.add_parser("search", help="Answer queries against a saved index")
     ps.add_argument("--index", required=True, help="Index directory written by `index`")
