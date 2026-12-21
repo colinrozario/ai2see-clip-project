@@ -288,3 +288,45 @@ The chair view's embedding changes only while she rises.
 - `test_no_motion_no_bonus`: a static view gets zero bonus.
 
 **Check that the test can fail:** with the action weight forced to 0, `test_action_term_finds_the_rising_frame` fails and the other four pass. Full suite: 12 passed.
+
+---
+
+# Checkpoint 3: rejecting requests with no matching evidence
+
+## C3.1 Frozen baseline and labels
+
+The cp2 system (code unchanged since `48f976e`) was run on all 20 queries before any change. Results are in `results/cp2_baseline/` (`answers.json`, `ranked.json`, `contact_sheet.jpg`).
+Q01–Q13 give exactly the same answers as at cp2. The baseline answers FOUND for every query.
+
+Q14–Q20 were labelled afterwards from the original footage. Each video was checked frame by frame at 2 s or finer steps, with full-resolution crops where needed:
+
+| Q | Request | Labelled truth | Evidence for the label | Baseline | Correct? |
+|---|---|---|---|---|---|
+| Q14 | cyclist on the gym floor | **absent** | No bicycle in V3 at any time; the only cyclist in the archive is outdoors (V2) | V3 @ 50.0, a man walking | ✗ false match |
+| Q15 | small sign on a slim black pole, waiting room | V1, whole video | Pole sign beside the left wall, never occluded (a second one at the back) | V1 @ 51.5 | ✓ |
+| Q16 | **yellow school** bus past parked cars | **absent** (wrong detail) | The only bus is the white coach in V2 | V2 @ 22.0, the white coach | ✗ false match |
+| Q17 | light handbag on a black bench beside a seated person in a light top | V1, whole video | Beige bag beside the woman in the light hoodie, present 0–60 s | V1 @ 25.0 | ✓ |
+| Q18 | person in a **yellow motorcycle helmet**, locker hallway | **absent** | No helmet seen. An HSV scan of every sampled V4 frame finds only one saturated-yellow region, a static 3×70 px strip on a door frame | V4 @ 59.5 | ✗ false match |
+| Q19 | exchange across the snack table, customer in dark sunglasses reaching toward the seller | V4 51.0–52.5 | The sunglasses customer and the seller reach across the table to each other at 51–52.5 s | V4 @ 54.0, after the exchange | ✗ wrong moment |
+| Q20 | **red bicycle** by the pink bench | **absent** (wrong detail) | Pink bench present, no bicycle anywhere in V1 | V1 @ 33.0 | ✗ false match |
+
+**Frozen baseline: 15/20 correct.** That is 4 false matches (Q14, Q16, Q18, Q20) and 1 genuine request answered at the wrong moment (Q19).
+
+**Why a fixed score threshold cannot work.** The four absent requests score 0.125–0.154. Genuine matches go as low as 0.115 (Q06) and 0.127 (Q15).
+Every threshold that rejects Q20 also rejects Q06.
+
+## C3.2 Calibration set (kept apart from the 20 evaluation queries)
+
+All tuning uses only the calibration set below. **Q01–Q20 are never used to choose a rule or a threshold**; they are the held-out evaluation.
+
+- **Present (10):** D01–D10 (`experiments/dev_queries.json`, labelled at cp1).
+- **Absent or wrong detail (12):** N01–N12 (`experiments/calib_negatives.json`), written for this checkpoint and checked against the footage:
+  - absent objects or events: dog, police car, basketball shot, wheelchair, motorcycle, ladder;
+  - one wrong detail: green hydrant, red-jacket person bending, red bus, green bench, orange-shirt person reaching, yellow-shirt person getting up.
+
+The baseline answers FOUND for all 12. Their scores, 0.080–0.175, overlap the genuine range, and the hardest ones return the closest real thing:
+- N05 "motorcycle" returns the cyclist;
+- N09 "red bus" returns the white coach;
+- N08 "red jacket" returns the black-jacket person bending over the bag.
+
+This overlap is what the rejection rule has to handle.
