@@ -20,6 +20,8 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--pretrained", default=None, help="OpenCLIP pretrained tag")
     pi.add_argument("--fps", type=float, default=None, help="Sampling rate in frames per second (default 2)")
     pi.add_argument("--views", default=None, choices=["full", "s1", "s2"], help="Multi-view crop set (default s2)")
+    pi.add_argument("--reuse-thr", type=float, default=None, dest="reuse_thr",
+                    help="Reuse a view's embedding if unchanged (max 16x16-block diff below this); 0 = off")
 
     ps = sub.add_parser("search", help="Answer queries against a saved index")
     ps.add_argument("--index", required=True, help="Index directory written by `index`")
