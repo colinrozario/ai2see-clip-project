@@ -12,7 +12,7 @@ import numpy as np
 from .action import action_bonus, is_action_query, view_motion
 from .device import pick_device
 from .model import Encoder
-from .reject import REJECT_TAU, weakest_word
+from .reject import REJECT_DEFAULT, weakest_word
 from .temporal import allowed_mask, parse
 
 LEAD_IN = re.compile(
@@ -83,7 +83,7 @@ ACTION_LAG_S = 0.5    # one sample at 2 fps (consecutive frames)
 
 class Searcher:
     def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True,
-                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=REJECT_TAU):
+                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=REJECT_DEFAULT):
         self.index = index
         self.reject_tau = reject_tau  # None disables NOT_FOUND (== cp2 behaviour)
         self.action_weight = action_weight  # 0 disables the action-aware term (== cp1 behaviour)

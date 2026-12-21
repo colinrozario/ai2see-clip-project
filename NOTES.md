@@ -373,3 +373,30 @@ The rule is generic: no word lists of objects, and no per-query tuning. The stop
 - **Still accepted:** N03 basketball, N05 motorcycle (returns the cyclist), N06 ladder, N10 green bench. Each of these requests describes a scene that is otherwise present, so no single word is clearly contradicted.
 
 **The threshold was fixed at −0.012 before the 20 evaluation queries were scored.**
+
+## C3.4 Held-out result of the first rule: a negative result
+
+The rule fixed in C3.3 (τ = −0.012) was run once on Q01–Q20 (`experiments/reject_eval.py --set eval`, saved to `results/cp3_reject_eval.json`):
+
+| | correct / 20 | false matches rejected / 4 | genuine matches lost / 15 |
+|---|---|---|---|
+| cp2 baseline (no rejection) | **15** | 0 | 0 |
+| weakest-word rule | 10 | 1 (Q20) | **6** (Q06, Q07, Q08, Q11, Q12, Q17) |
+
+**It does not generalise, and no threshold would rescue it.** On the evaluation set, the weakest-word values of genuine requests (down to −0.028, Q06) overlap the absent ones (−0.009 to −0.026).
+Every τ that rejects anything loses Q06 first.
+
+**Why.** The weakest words of the lost genuine requests are small details:
+- "camouflage-pattern" (a backpack about 60 px wide);
+- "red" for a hydrant about 15 px wide;
+- "green" for shoes;
+- "drink" for small dispensers;
+- "top" for a seated woman's top.
+
+At the 256 px view resolution, SigLIP does not resolve these, so deleting the word makes the text fit *better* even though the detail is really there.
+This is the same effect as the one calibration loss: P10, a white car, and the red beanie of P01, which only just passed.
+
+The calibration set was unrepresentative. Its absent requests changed the *main* object or its colour, and its genuine requests rarely named small parts, whereas the evaluation requests are rich in small-part details.
+Query length is **not** the cause: among the genuine evaluation queries, the correlation between the number of content words and the weakest-word value is −0.04.
+
+Decision: the rule is kept in the code (`clipsearch/reject.py`) for the record but **disabled by default** (`REJECT_DEFAULT = None`), so `main.py` still produces the cp2 answers.

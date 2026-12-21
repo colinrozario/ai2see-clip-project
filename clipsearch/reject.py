@@ -26,6 +26,7 @@ import re
 import numpy as np
 
 REJECT_TAU = -0.012  # midpoint of the calibration gap between genuine (>= -0.0114) and absent (<= -0.0127)
+REJECT_DEFAULT = None  # rule failed on the held-out queries (NOTES C3.4): disabled until a better one is validated
 
 STOP = set(
     "a an the of on in at to from with and or its his her their into onto near next by beside behind across past "
