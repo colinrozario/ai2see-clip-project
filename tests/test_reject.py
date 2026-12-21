@@ -69,3 +69,13 @@ def test_no_main_object_is_never_rejected_and_rejection_can_be_disabled():
 def test_object_evidence_is_max_over_views():
     views = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
     assert object_evidence(views, "red bicycle", _encode) == 1.0
+
+
+def test_clothing_is_a_detail_not_a_rejectable_object():
+    # cp4: clothing colour is not resolvable in the views (NOTES C3.4), so it never drives NOT_FOUND
+    assert main_object("Find a pedestrian wearing dark clothes near the gate") is None
+    assert main_object("Show a woman in a long red coat") is None
+    assert main_object("Show the dark-clothed person walking left") is None
+    # accessories that can genuinely be absent remain testable objects
+    assert main_object("Find a person wearing a bright yellow helmet") == "bright yellow helmet"
+    assert main_object("Find a man carrying a green umbrella") == "green umbrella"
