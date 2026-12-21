@@ -8,7 +8,7 @@ For every query the top-k moments of each configuration are collected, and every
 frames is scored under BOTH configurations, so the same frames can be compared directly:
     results/cp2/evidence_comparison.json   all queries: frame, before score/rank, after score/rank
     results/cp2/evidence_comparison.jpg    selected queries: before row and after row of frames;
-                                           the query's best-matching view is outlined in yellow.
+                                           left = the query's best-matching view enlarged, right = full frame with it outlined.
 Frame ranks are over all indexed frames (1 = the submitted answer). With --labels, tiles get a
 green (inside a labelled window) or red border; labels are dev-only and never used by main.py.
 """
@@ -42,16 +42,21 @@ def frame_rank(rank: np.ndarray) -> np.ndarray:
 
 
 def tile(img, box, lines, border):
+    """Left: the best-matching view, enlarged (where the action is). Right: full frame, view outlined."""
     canvas = np.full((TH + HEAD, TW, 3), 255, np.uint8)
     h, w = img.shape[:2]
-    if box is not None:
-        x0, y0, x1, y1 = box
-        cv2.rectangle(img, (x0, y0), (x1 - 1, y1 - 1), (0, 230, 255), max(3, w // 300))
-    canvas[HEAD:] = cv2.resize(img, (TW, TH), interpolation=cv2.INTER_AREA)
+    x0, y0, x1, y1 = box if box is not None else (0, 0, w, h)
+    crop = img[y0:y1, x0:x1]
+    canvas[HEAD:, :TH] = cv2.resize(crop, (TH, TH), interpolation=cv2.INTER_AREA)
+    full = img.copy()
+    cv2.rectangle(full, (x0, y0), (x1 - 1, y1 - 1), (0, 230, 255), max(4, w // 200))
+    fw = TW - TH - 4
+    fh = int(fw * h / w)
+    canvas[HEAD + 4:HEAD + 4 + fh, TH + 4:] = cv2.resize(full, (fw, fh), interpolation=cv2.INTER_AREA)
     for k, s in enumerate(lines):
         cv2.putText(canvas, s, (6, 16 + 18 * k), cv2.FONT_HERSHEY_SIMPLEX, 0.47, (20, 20, 20), 1, cv2.LINE_AA)
     if border is not None:
-        cv2.rectangle(canvas, (0, HEAD), (TW - 1, TH + HEAD - 1), border, 5)
+        cv2.rectangle(canvas, (0, HEAD), (TH - 1, TH + HEAD - 1), border, 5)
     return canvas
 
 
