@@ -3,7 +3,7 @@
     python scripts/check_answers.py --queries queries.json --answers answers.json --index index
 
 Checks: JSON array, exactly one answer per query in the same order, required fields and types,
-status vocabulary, video_id exists in the index, 0 <= time_s <= video duration.
+status vocabulary, NOT_FOUND items are exactly {id, status}, video_id exists in the index, 0 <= time_s <= video duration.
 Exits non-zero on any violation.
 """
 
@@ -37,6 +37,8 @@ def main() -> int:
             errs.append(f"{tag}: id mismatch/order ({r.get('id')})")
         if r.get("status") not in STATUSES:
             errs.append(f"{tag}: bad status {r.get('status')}")
+        if r.get("status") == "NOT_FOUND" and set(r) != {"id", "status"}:
+            errs.append(f"{tag}: NOT_FOUND must be exactly {{id, status}}, got {sorted(r)}")
         if r.get("status") == "FOUND":
             if r.get("video_id") not in dur:
                 errs.append(f"{tag}: unknown video_id {r.get('video_id')}")

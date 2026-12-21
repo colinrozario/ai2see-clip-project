@@ -12,6 +12,7 @@ import numpy as np
 from .action import action_bonus, is_action_query, view_motion
 from .device import pick_device
 from .model import Encoder
+from .reject import REJECT_TAU, weakest_word
 from .temporal import allowed_mask, parse
 
 LEAD_IN = re.compile(
@@ -82,8 +83,9 @@ ACTION_LAG_S = 0.5    # one sample at 2 fps (consecutive frames)
 
 class Searcher:
     def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True,
-                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S):
+                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=REJECT_TAU):
         self.index = index
+        self.reject_tau = reject_tau  # None disables NOT_FOUND (== cp2 behaviour)
         self.action_weight = action_weight  # 0 disables the action-aware term (== cp1 behaviour)
         self.action_lag = max(1, int(round(action_lag_s * index.fps)))
         self.temporal = temporal
@@ -128,10 +130,24 @@ class Searcher:
                 debug.append("constraint not applicable; searched all frames")
         return rank, debug
 
+    def evidence(self, text: str, i: int) -> tuple[float, str | None]:
+        """Weakest-word test (clipsearch/reject.py) on frame i's best-matching view."""
+        tq = parse(text) if self.temporal else parse("")
+        main = clean_query(tq.main if tq.relation else text)
+        q = self.enc.encode_query(main)
+        q = q / np.linalg.norm(q)
+        views = self.index.emb[i]
+        return weakest_word(views[int((views @ q).argmax())], main, self.enc.encode_query)
+
     def answer(self, qid: str, text: str) -> dict:
         rank, debug = self.ranked(text)
         i = int(np.argmax(rank))
         self.last_debug = debug
+        if self.reject_tau is not None:
+            ev, word = self.evidence(text, i)
+            debug.append(f"weakest word {word!r}: {ev:+.4f} (reject below {self.reject_tau})")
+            if ev < self.reject_tau:
+                return {"id": qid, "status": "NOT_FOUND"}
         return {"id": qid, "status": "FOUND", "video_id": str(self.index.video_ids[i]),
                 "time_s": round(float(self.index.times[i]), 2), "score": round(float(rank[i]), 4)}
 
@@ -166,5 +182,5 @@ def run_search(args) -> int:
           f"warm query latency median {1000 * np.median(lat):.1f} ms, max {1000 * max(lat):.1f} ms "
           f"(device {searcher.enc.device})")
     for a in answers:
-        print(f"  {a['id']}: {a['status']} {a.get('video_id')} @ {a.get('time_s')}s score={a.get('score')}")
+        print(f"  {a['id']}: {a['status']}" + (f" {a['video_id']} @ {a['time_s']}s score={a['score']}" if a["status"] == "FOUND" else ""))
     return 0
