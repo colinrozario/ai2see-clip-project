@@ -76,8 +76,8 @@ def smooth(scores: np.ndarray, segments: dict, window: int) -> np.ndarray:
     return out
 
 
-ACTION_WEIGHT = 0.0   # set after the cp2 evaluation (NOTES C2.3)
-ACTION_LAG_S = 1.0
+ACTION_WEIGHT = 1.0   # bonus of one score-std at p95 motion; grid in NOTES C2.3
+ACTION_LAG_S = 0.5    # one sample at 2 fps (consecutive frames)
 
 
 class Searcher:
