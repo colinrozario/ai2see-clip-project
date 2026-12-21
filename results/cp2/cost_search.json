@@ -1,0 +1,17 @@
+{
+ "frames": 480,
+ "views": 11,
+ "repeats": 5,
+ "latency_ms_median": {
+  "before": 22.7,
+  "after": 22.4
+ },
+ "action_query_latency_ms_median": {
+  "before": 23.3,
+  "after": 22.9
+ },
+ "extra_search_memory_kb_per_action_query": 3.8,
+ "peak_process_rss_mb": 2635.7,
+ "peak_rss_before_queries_mb": 2635.7,
+ "device": "cuda"
+}
