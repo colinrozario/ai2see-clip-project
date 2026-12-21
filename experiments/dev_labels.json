@@ -1,5 +1,5 @@
 {
- "_note": "DEVELOPMENT LABELS for offline verification/ablation ONLY. Written by hand from looking at the clips. Never read by main.py or the clipsearch package. Each entry lists acceptable [video_id, start_s, end_s] windows. Q06-Q13 windows were labelled after the frozen cp1 baseline run (results/cp1_baseline/), from full-resolution crops of the footage. cp3: an empty list means no matching evidence anywhere in V1-V4 (correct output NOT_FOUND). Q14-Q20 were labelled after the frozen cp2 baseline run (results/cp2_baseline/). Calibration set = D01-D10 (present) + N01-N12 (absent / wrong-detail, experiments/calib_negatives.json); Q01-Q20 are never used for tuning.",
+ "_note": "DEVELOPMENT LABELS for offline verification/ablation ONLY. Written by hand from looking at the clips. Never read by main.py or the clipsearch package. Each entry lists acceptable [video_id, start_s, end_s] windows. Q06-Q13 windows were labelled after the frozen cp1 baseline run (results/cp1_baseline/), from full-resolution crops of the footage. cp3: an empty list means no matching evidence anywhere in V1-V4 (correct output NOT_FOUND). Q14-Q20 were labelled after the frozen cp2 baseline run (results/cp2_baseline/). Calibration set = D01-D10 + P01-P10 (present, experiments/calib_positives.json) + N01-N12 (absent / wrong-detail, experiments/calib_negatives.json); Q01-Q20 are never used for tuning.",
  "Q01": [
   [
    "V1",
@@ -212,5 +212,75 @@
  "N09": [],
  "N10": [],
  "N11": [],
- "N12": []
+ "N12": [],
+ "P01": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "P02": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "P03": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "P04": [
+  [
+   "V3",
+   0,
+   60
+  ]
+ ],
+ "P05": [
+  [
+   "V3",
+   0,
+   60
+  ]
+ ],
+ "P06": [
+  [
+   "V3",
+   0,
+   60
+  ]
+ ],
+ "P07": [
+  [
+   "V4",
+   10,
+   60
+  ]
+ ],
+ "P08": [
+  [
+   "V4",
+   0,
+   50
+  ]
+ ],
+ "P09": [
+  [
+   "V2",
+   0,
+   60
+  ]
+ ],
+ "P10": [
+  [
+   "V2",
+   0,
+   60
+  ]
+ ]
 }
