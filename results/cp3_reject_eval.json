@@ -1,0 +1,165 @@
+{
+ "tau": -0.012,
+ "rows": [
+  {
+   "id": "Q01",
+   "present": true,
+   "hit": true,
+   "ev": -0.00025260448455810547,
+   "word": "rows",
+   "frame": "V1@45.5"
+  },
+  {
+   "id": "Q02",
+   "present": true,
+   "hit": true,
+   "ev": -0.0021122246980667114,
+   "word": "passing",
+   "frame": "V2@19"
+  },
+  {
+   "id": "Q03",
+   "present": true,
+   "hit": true,
+   "ev": -0.0023395270109176636,
+   "word": "between",
+   "frame": "V2@34"
+  },
+  {
+   "id": "Q04",
+   "present": true,
+   "hit": true,
+   "ev": 0.0005478858947753906,
+   "word": "red",
+   "frame": "V1@35"
+  },
+  {
+   "id": "Q05",
+   "present": true,
+   "hit": true,
+   "ev": 0.0022419095039367676,
+   "word": "walking",
+   "frame": "V2@51.5"
+  },
+  {
+   "id": "Q06",
+   "present": true,
+   "hit": true,
+   "ev": -0.027803033590316772,
+   "word": "camouflage-pattern",
+   "frame": "V1@31"
+  },
+  {
+   "id": "Q07",
+   "present": true,
+   "hit": true,
+   "ev": -0.012860476970672607,
+   "word": "red",
+   "frame": "V2@48"
+  },
+  {
+   "id": "Q08",
+   "present": true,
+   "hit": true,
+   "ev": -0.020310595631599426,
+   "word": "drink",
+   "frame": "V3@47"
+  },
+  {
+   "id": "Q09",
+   "present": true,
+   "hit": true,
+   "ev": -0.004798203706741333,
+   "word": "packets",
+   "frame": "V4@51"
+  },
+  {
+   "id": "Q10",
+   "present": true,
+   "hit": true,
+   "ev": -0.008496284484863281,
+   "word": "wooden",
+   "frame": "V3@8.5"
+  },
+  {
+   "id": "Q11",
+   "present": true,
+   "hit": true,
+   "ev": -0.012958437204360962,
+   "word": "green",
+   "frame": "V4@27.5"
+  },
+  {
+   "id": "Q12",
+   "present": true,
+   "hit": true,
+   "ev": -0.017302080988883972,
+   "word": "drinks",
+   "frame": "V3@53.5"
+  },
+  {
+   "id": "Q13",
+   "present": true,
+   "hit": true,
+   "ev": -0.0008611530065536499,
+   "word": "getting",
+   "frame": "V4@9.5"
+  },
+  {
+   "id": "Q14",
+   "present": false,
+   "hit": false,
+   "ev": -0.010503828525543213,
+   "word": "cyclist",
+   "frame": "V3@50"
+  },
+  {
+   "id": "Q15",
+   "present": true,
+   "hit": true,
+   "ev": -0.008686646819114685,
+   "word": "freestanding",
+   "frame": "V1@51.5"
+  },
+  {
+   "id": "Q16",
+   "present": false,
+   "hit": false,
+   "ev": -0.00914783775806427,
+   "word": "yellow",
+   "frame": "V2@22"
+  },
+  {
+   "id": "Q17",
+   "present": true,
+   "hit": true,
+   "ev": -0.017976507544517517,
+   "word": "top",
+   "frame": "V1@25"
+  },
+  {
+   "id": "Q18",
+   "present": false,
+   "hit": false,
+   "ev": -0.011134698987007141,
+   "word": "motorcycle",
+   "frame": "V4@59.5"
+  },
+  {
+   "id": "Q19",
+   "present": true,
+   "hit": false,
+   "ev": -0.009604096412658691,
+   "word": "customer",
+   "frame": "V4@54"
+  },
+  {
+   "id": "Q20",
+   "present": false,
+   "hit": false,
+   "ev": -0.026112794876098633,
+   "word": "bicycle",
+   "frame": "V1@33"
+  }
+ ]
+}
