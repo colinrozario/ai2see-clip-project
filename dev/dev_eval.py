@@ -25,10 +25,15 @@ ap.add_argument("--agg", default="max")
 ap.add_argument("--smooth", default="1.0")
 ap.add_argument("--resid", default="0")
 ap.add_argument("--temporal", default="1")
+ap.add_argument("--views", default=None, help="comma list of view-name prefixes to keep, e.g. full,s1")
 ap.add_argument("--stride", type=int, default=1, help="keep every k-th indexed frame (emulates a lower fps)")
 args = ap.parse_args()
 for idx_dir in args.indexes:
     index = Index(idx_dir)
+    if args.views:
+        keepv = [i for i, n in enumerate(index.view_names) if n.split("_")[0] in args.views.split(",")]
+        index.emb, index.resid = index.emb[:, keepv], index.resid[:, keepv]
+        index.view_names = [index.view_names[i] for i in keepv]
     if args.stride > 1:  # emulate sparser sampling from the same index
         keep = np.concatenate([np.arange(a, b, args.stride) for a, b in index.segments.values()])
         index.emb, index.resid = index.emb[keep], index.resid[keep]
@@ -57,4 +62,4 @@ for idx_dir in args.indexes:
                 hits += h
                 rows.append(f"{q['id']}:{'+' if h else '-'}{a['video_id']}@{a['time_s']:g}" + ("" if h else f"(r{first_ok})"))
             m = index.manifest
-            print(f"{Path(idx_dir).name + (f'/k{args.stride}' if args.stride > 1 else ''):<22} agg={agg:<13} sm={sm} rs={rs} hits={hits}/{len(queries)} sep={np.mean(seps):+.2f} | " + " ".join(rows))
+            print(f"{Path(idx_dir).name + (f'/k{args.stride}' if args.stride > 1 else '') + (f'/{args.views}' if args.views else ''):<22} agg={agg:<13} sm={sm} rs={rs} hits={hits}/{len(queries)} sep={np.mean(seps):+.2f} | " + " ".join(rows))
