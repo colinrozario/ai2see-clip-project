@@ -42,7 +42,7 @@ Pure `full` loses small objects. The mixed score had the best dev-set separation
 
 ### Experiment table
 
-Dev set: the 5 task queries plus 10 extra dev queries with hand-labelled windows (`dev/`).
+Dev set: the 5 task queries plus 10 extra dev queries with hand-labelled windows (`experiments/`).
 `hits` counts queries whose top-1 frame falls inside a labelled window.
 `sep` is the mean over queries of (best in-window score − best out-of-window score) / std; higher is better.
 Unless stated otherwise: 2 fps, 1 s smoothing, temporal parser on, `mean_full_max` aggregation. Embedding time is for 240 frames × 11 views on the RTX 2050.

@@ -16,7 +16,7 @@ Only real entries from this project are recorded here. Private chat transcripts 
 - **Check:** The first index (SigLIP2 B/16, full frame only) already put all 5 task queries in the right window. Five easy queries cannot separate
   design choices.
 - **Decision:** I hand-labelled 9 extra dev queries (paraphrases plus harder person-level ones) and added a separation metric. Every
-  ablation (model, view aggregation, fps, residual scoring) was then judged on 14 queries. The labels live in `dev/` and are never read by `main.py`.
+  ablation (model, view aggregation, fps, residual scoring) was then judged on 14 queries. The labels live in `experiments/` and are never read by `main.py`.
 
 ### 3. Q05 retrieved the bus it was told to exclude
 - **Check:** With max-view aggregation, Q05 returned V2 @ 17.0 s, a frame with the bus in shot. Per-frame Q05 scores correlated with "the bus" at r = +0.67,

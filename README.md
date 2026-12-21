@@ -93,11 +93,11 @@ Details, ablations and the failure analysis are in NOTES §3–§7.
 python scripts/check_answers.py --queries queries.json --answers answers.json --index index   # format contract
 python scripts/contact_sheet.py --answers answers.json --queries queries.json --videos videos --out contact_sheet.jpg
 python -m pytest -q tests                                                                     # parser unit tests
-python dev/dev_eval.py index                                                                  # dev-set ablation
+python experiments/dev_eval.py index                                                                  # dev-set ablation
 ```
 
-`dev/dev_labels.json` holds hand-made time windows for the 5 task queries and 10 extra dev queries. **It is used only
-by `dev/dev_eval.py` for experiments and is never read by `main.py` or `clipsearch/`.**
+`experiments/dev_labels.json` holds hand-made time windows for the 5 task queries and 10 extra dev queries. **It is used only
+by `experiments/dev_eval.py` for experiments and is never read by `main.py` or `clipsearch/`.**
 
 ## Repository layout
 
@@ -111,7 +111,7 @@ by `dev/dev_eval.py` for experiments and is never read by `main.py` or `clipsear
 | `clipsearch/search.py` | `search` command, scoring and smoothing |
 | `clipsearch/temporal.py` | Before/after query parsing and masking |
 | `scripts/` | Contact sheet and answer-format checker |
-| `dev/` | Dev queries, dev labels and ablation runner (experiments only) |
+| `experiments/` | Dev queries, dev labels and ablation runner (experiments only) |
 | `tests/` | Unit tests |
 | `NOTES.md` | Experiments, measurements, failure analysis |
 | `AGENT_LOG.md` | Coding-agent log: instruction → check → decision |
