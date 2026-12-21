@@ -51,7 +51,7 @@ def _searcher(action_weight):
     s = Searcher.__new__(Searcher)  # skip the encoder: similarities are fixed below
     s.index, s.temporal, s.resid, s.agg = index, True, 0.0, "mean_full_max"
     s.window = 3  # 1 s at 2 fps, as in cp1
-    s.action_weight, s.action_lag = action_weight * 0, 1
+    s.action_weight, s.action_lag = action_weight, 1
     sims = np.stack([np.full(n, 0.12), _raw_tile_scores()], 1)
     s.view_sims = lambda text: sims
     return s
