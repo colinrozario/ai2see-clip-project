@@ -23,7 +23,7 @@
  "caching": "Model weights are read from the local Hugging Face disk cache (no download). Index and video files may be in the OS page cache after the first run (not flushed). Warm runs: CUDA kernels and the tokenizer are warmed by one untimed pass over all queries. The system keeps no query-embedding or answer cache: every timed query re-encodes its text and rescans the index.",
  "index": {
   "skipped": true,
-  "index_dir": "C:\\Users\\colin\\.claude\\jobs\\513ab5a1/tmp/bench_final/index_run0",
+  "index_dir": "<scratch>/index_run0",
   "frames": 480,
   "median_s": {
    "wall_s": null

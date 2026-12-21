@@ -131,7 +131,7 @@
   "frames": 480,
   "bytes_on_disk": 8138564,
   "deterministic_across_runs": true,
-  "index_dir": "C:\\Users\\colin\\.claude\\jobs\\513ab5a1\\tmp\\bench_final\\index_run0"
+  "index_dir": "<scratch>/index_run0"
  },
  "cold_start": {
   "runs": [

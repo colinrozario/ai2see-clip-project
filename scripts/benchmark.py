@@ -219,7 +219,8 @@ def main() -> int:
                     "files may be in the OS page cache after the first run (not flushed). Warm runs: CUDA kernels "
                     "and the tokenizer are warmed by one untimed pass over all queries. The system keeps no "
                     "query-embedding or answer cache: every timed query re-encodes its text and rescans the index."),
-        "index": idx, "cold_start": cold, "warm": warm,
+        "index": {**idx, "index_dir": "<scratch>/" + Path(idx["index_dir"]).name},  # no local paths in results
+        "cold_start": cold, "warm": warm,
     }
     out = ROOT / "results" / "cp4_bench" / f"{a.label}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
