@@ -275,3 +275,16 @@ Q13 is fixed in 5 of the 6 settings run. Q12 needs the 0.5 s lag: the reach last
 | CPU warm latency, median | — | 395 ms |
 
 The latency difference is within measurement noise. The term costs one gather and one dot product over [N, D], which is negligible next to text encoding.
+
+## C2.5 Automated test for the investigated failure
+
+`tests/test_action.py` (5 tests; no model, index or footage needed; runs in well under a second once imports are loaded) rebuilds the Q13 failure synthetically.
+It uses the measured score pattern: a seated plateau, a tie between 9.0 and 9.5 s, and a drop once she stands.
+The chair view's embedding changes only while she rises.
+- `test_baseline_reproduces_the_q13_miss`: with the action term off (cp1), the answer is 9.0 s, outside the window.
+- `test_action_term_finds_the_rising_frame`: with it on, the answer falls in 9.5–10.5 s.
+- `test_static_query_is_unchanged`: a query without an action verb gets bit-identical scores.
+- `test_action_gate`: reach, bend and get-up queries are flagged. "Boom lift" (noun) and "walking" are not.
+- `test_no_motion_no_bonus`: a static view gets zero bonus.
+
+**Check that the test can fail:** with the action weight forced to 0, `test_action_term_finds_the_rising_frame` fails and the other four pass. Full suite: 12 passed.
