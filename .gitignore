@@ -1,0 +1,31 @@
+# Footage stays local (MEVA clips; see CREDIT.txt)
+videos/
+*.mp4
+*.avi
+*.mov
+
+# Generated index (rebuilt by `python main.py index`)
+index/
+index_*/
+
+# Python / env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.cache/
+hf_cache/
+
+# Secrets and private logs
+.env
+*.key
+credentials*.json
+.claude/
+chat_logs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

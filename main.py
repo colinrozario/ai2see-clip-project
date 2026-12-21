@@ -1,0 +1,40 @@
+"""CLI entry point.
+
+    python main.py index  --videos videos --out index
+    python main.py search --index index --queries queries.json --out answers.json
+"""
+
+import argparse
+import sys
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="main.py", description="Natural-language video moment search")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    pi = sub.add_parser("index", help="Index every video in a folder once and save the index to disk")
+    pi.add_argument("--videos", required=True, help="Folder of videos named by video ID (e.g. V1.mp4)")
+    pi.add_argument("--out", required=True, help="Output index directory")
+    pi.add_argument("--device", default="auto", help="auto | cuda | cpu")
+
+    ps = sub.add_parser("search", help="Answer queries against a saved index")
+    ps.add_argument("--index", required=True, help="Index directory written by `index`")
+    ps.add_argument("--queries", required=True, help="JSON array of {id, text}")
+    ps.add_argument("--out", required=True, help="Output answers JSON")
+    ps.add_argument("--device", default="auto", help="auto | cuda | cpu")
+    return p
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.cmd == "index":
+        from clipsearch.indexer import run_index  # implemented in Phase 1
+        return run_index(args)
+    if args.cmd == "search":
+        from clipsearch.search import run_search  # implemented in Phase 2
+        return run_search(args)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
