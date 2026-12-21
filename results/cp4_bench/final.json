@@ -1,0 +1,398 @@
+{
+ "label": "final",
+ "batch_text": true,
+ "commit": "251a6abdd69aafce17fd5e304f2eccb25d82d767",
+ "dirty_files": "",
+ "device": "cuda",
+ "gpu": "NVIDIA GeForce RTX 2050",
+ "env": {
+  "python": "3.13.0",
+  "torch": "2.11.0+cu128",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "cpu_count": 16
+ },
+ "inputs": {
+  "videos": {
+   "V1.mp4": 24941368,
+   "V2.mp4": 28092806,
+   "V3.mp4": 31741467,
+   "V4.mp4": 18456072
+  },
+  "queries_sha256": "0849b627df4cc6799c8309a62da822b5f2b228412c6a3024282c3a2831a18084"
+ },
+ "caching": "Model weights are read from the local Hugging Face disk cache (no download). Index and video files may be in the OS page cache after the first run (not flushed). Warm runs: CUDA kernels and the tokenizer are warmed by one untimed pass over all queries. The system keeps no query-embedding or answer cache: every timed query re-encodes its text and rescans the index.",
+ "index": {
+  "runs": [
+   {
+    "wall_s": 45.42,
+    "total": 38.416,
+    "model_load": 11.034,
+    "decode": 7.159,
+    "views": 3.546,
+    "embed": 16.443,
+    "frames": 480,
+    "views_encoded": 2419,
+    "views_total": 5280,
+    "bytes_on_disk": 8138564,
+    "embeddings_sha256": "3da397e4e1cd5ffcd684baa7415278e49f55561ba61b253f6802d92687076584",
+    "frames_sha256": "b1afbb1aef75405a107fb6b25c0bb5e3814f7b96dfa1e5df09ba894028200e36",
+    "decoded_as": [
+     [
+      910,
+      512
+     ],
+     [
+      910,
+      512
+     ],
+     [
+      910,
+      512
+     ],
+     [
+      918,
+      512
+     ]
+    ]
+   },
+   {
+    "wall_s": 44.92,
+    "total": 37.79,
+    "model_load": 10.63,
+    "decode": 7.121,
+    "views": 3.525,
+    "embed": 16.301,
+    "frames": 480,
+    "views_encoded": 2419,
+    "views_total": 5280,
+    "bytes_on_disk": 8138563,
+    "embeddings_sha256": "3da397e4e1cd5ffcd684baa7415278e49f55561ba61b253f6802d92687076584",
+    "frames_sha256": "b1afbb1aef75405a107fb6b25c0bb5e3814f7b96dfa1e5df09ba894028200e36",
+    "decoded_as": [
+     [
+      910,
+      512
+     ],
+     [
+      910,
+      512
+     ],
+     [
+      910,
+      512
+     ],
+     [
+      918,
+      512
+     ]
+    ]
+   },
+   {
+    "wall_s": 44.14,
+    "total": 36.828,
+    "model_load": 9.645,
+    "decode": 7.157,
+    "views": 3.55,
+    "embed": 16.26,
+    "frames": 480,
+    "views_encoded": 2419,
+    "views_total": 5280,
+    "bytes_on_disk": 8138561,
+    "embeddings_sha256": "3da397e4e1cd5ffcd684baa7415278e49f55561ba61b253f6802d92687076584",
+    "frames_sha256": "b1afbb1aef75405a107fb6b25c0bb5e3814f7b96dfa1e5df09ba894028200e36",
+    "decoded_as": [
+     [
+      910,
+      512
+     ],
+     [
+      910,
+      512
+     ],
+     [
+      910,
+      512
+     ],
+     [
+      918,
+      512
+     ]
+    ]
+   }
+  ],
+  "median_s": {
+   "wall_s": 44.92,
+   "total": 37.79,
+   "model_load": 10.63,
+   "decode": 7.16,
+   "views": 3.55,
+   "embed": 16.3
+  },
+  "frames": 480,
+  "bytes_on_disk": 8138564,
+  "deterministic_across_runs": true,
+  "index_dir": "C:\\Users\\colin\\.claude\\jobs\\513ab5a1\\tmp\\bench_final\\index_run0"
+ },
+ "cold_start": {
+  "runs": [
+   {
+    "process_wall_s": 17.538,
+    "imports_s": 5.598,
+    "index_load_s": 0.029,
+    "model_load_s": 10.726,
+    "first_query_s": 0.241,
+    "in_process_total_s": 16.595
+   },
+   {
+    "process_wall_s": 16.371,
+    "imports_s": 5.452,
+    "index_load_s": 0.027,
+    "model_load_s": 9.656,
+    "first_query_s": 0.244,
+    "in_process_total_s": 15.379
+   },
+   {
+    "process_wall_s": 17.29,
+    "imports_s": 5.321,
+    "index_load_s": 0.026,
+    "model_load_s": 10.665,
+    "first_query_s": 0.259,
+    "in_process_total_s": 16.272
+   }
+  ],
+  "median_s": {
+   "process_wall_s": 17.29,
+   "imports_s": 5.452,
+   "index_load_s": 0.027,
+   "model_load_s": 10.665,
+   "first_query_s": 0.244,
+   "in_process_total_s": 16.272
+  }
+ },
+ "warm": {
+  "passes": 5,
+  "queries_per_pass": 24,
+  "latency_ms": {
+   "n": 120,
+   "median": 20.46,
+   "p95": 29.54,
+   "mean": 21.38,
+   "min": 15.06,
+   "max": 32.36
+  },
+  "text_encoding_ms": {
+   "n": 120,
+   "median": 18.67,
+   "p95": 26.19,
+   "mean": 19.19,
+   "min": 13.95,
+   "max": 27.05
+  },
+  "text_encoder_calls_per_query": {
+   "total": 24,
+   "per_query": {
+    "Q01": 1,
+    "Q02": 1,
+    "Q03": 1,
+    "Q04": 1,
+    "Q05": 1,
+    "Q06": 1,
+    "Q07": 1,
+    "Q08": 1,
+    "Q09": 1,
+    "Q10": 1,
+    "Q11": 1,
+    "Q12": 1,
+    "Q13": 1,
+    "Q14": 1,
+    "Q15": 1,
+    "Q16": 1,
+    "Q17": 1,
+    "Q18": 1,
+    "Q19": 1,
+    "Q20": 1,
+    "Q21": 1,
+    "Q22": 1,
+    "Q23": 1,
+    "Q24": 1
+   }
+  },
+  "per_query_median_ms": {
+   "Q01": 20.29,
+   "Q02": 20.12,
+   "Q03": 20.27,
+   "Q04": 17.18,
+   "Q05": 29.57,
+   "Q06": 20.61,
+   "Q07": 20.27,
+   "Q08": 20.04,
+   "Q09": 20.13,
+   "Q10": 17.3,
+   "Q11": 18.8,
+   "Q12": 19.59,
+   "Q13": 19.56,
+   "Q14": 20.81,
+   "Q15": 20.42,
+   "Q16": 20.47,
+   "Q17": 20.53,
+   "Q18": 20.85,
+   "Q19": 22.22,
+   "Q20": 20.97,
+   "Q21": 18.99,
+   "Q22": 29.39,
+   "Q23": 29.03,
+   "Q24": 21.99
+  },
+  "answers_identical_across_passes": true,
+  "answers": [
+   {
+    "id": "Q01",
+    "status": "FOUND",
+    "video_id": "V1",
+    "time_s": 45.5,
+    "score": 0.1979
+   },
+   {
+    "id": "Q02",
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 19.0,
+    "score": 0.2002
+   },
+   {
+    "id": "Q03",
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 34.0,
+    "score": 0.1801
+   },
+   {
+    "id": "Q04",
+    "status": "FOUND",
+    "video_id": "V1",
+    "time_s": 35.0,
+    "score": 0.1682
+   },
+   {
+    "id": "Q05",
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 51.5,
+    "score": 0.1575
+   },
+   {
+    "id": "Q06",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q07",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q08",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q09",
+    "status": "FOUND",
+    "video_id": "V4",
+    "time_s": 51.0,
+    "score": 0.1903
+   },
+   {
+    "id": "Q10",
+    "status": "FOUND",
+    "video_id": "V3",
+    "time_s": 8.5,
+    "score": 0.1993
+   },
+   {
+    "id": "Q11",
+    "status": "FOUND",
+    "video_id": "V4",
+    "time_s": 27.5,
+    "score": 0.1535
+   },
+   {
+    "id": "Q12",
+    "status": "FOUND",
+    "video_id": "V3",
+    "time_s": 53.5,
+    "score": 0.1745
+   },
+   {
+    "id": "Q13",
+    "status": "FOUND",
+    "video_id": "V4",
+    "time_s": 9.5,
+    "score": 0.166
+   },
+   {
+    "id": "Q14",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q15",
+    "status": "FOUND",
+    "video_id": "V1",
+    "time_s": 51.5,
+    "score": 0.1272
+   },
+   {
+    "id": "Q16",
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 22.0,
+    "score": 0.1445
+   },
+   {
+    "id": "Q17",
+    "status": "FOUND",
+    "video_id": "V1",
+    "time_s": 25.0,
+    "score": 0.1443
+   },
+   {
+    "id": "Q18",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q19",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q20",
+    "status": "NOT_FOUND"
+   },
+   {
+    "id": "Q21",
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 51.5,
+    "score": 0.1837
+   },
+   {
+    "id": "Q22",
+    "status": "FOUND",
+    "video_id": "V2",
+    "time_s": 19.5,
+    "score": 0.1313
+   },
+   {
+    "id": "Q23",
+    "status": "FOUND",
+    "video_id": "V4",
+    "time_s": 52.0,
+    "score": 0.1699
+   },
+   {
+    "id": "Q24",
+    "status": "FOUND",
+    "video_id": "V3",
+    "time_s": 54.5,
+    "score": 0.2115
+   }
+  ],
+  "gpu_mem_peak_mb": 1460.5
+ }
+}
