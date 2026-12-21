@@ -92,3 +92,37 @@ Only real entries from this project are recorded here. Private chat transcripts 
 - **Check:** Copied `clipsearch/` and `tests/` to a temporary folder, disabled the rejection branch there, and ran `tests/test_reject.py`: `test_absent_object_is_not_found_with_exact_format` failed.
 - **Decision:** Kept the test. The working tree was never modified, which fixes the cp2 lesson (entry 11).
 
+## Checkpoint 4
+
+### 17. Run the frozen system on the final requests before changing anything
+- **Instruction:** "Analyze the task given for checkpoint 4 and build out the POA", then "Phase 1".
+- **Check:** `git diff --quiet HEAD -- clipsearch main.py` passed against `cp3`. The frozen cp3 code was run on all 24 requests and saved to `results/cp3_frozen_on_cp4/`. Q21–Q24 were labelled afterwards at 0.5–1 s steps.
+- **Decision:** Frozen cp3 scores 17/24. The two new misses come from the parser, not the model:
+  - Q21 was rejected because "dark clothes" was taken as the main object;
+  - Q24 had its reference garbled into "the someone … has arrived there".
+
+### 18. Generic parser rules, validated on queries I wrote before evaluating
+- **Check:** Added three rules: a leading "After/Before X," clause, perfect-tense reference tails, and clothing treated as a detail. Before evaluating, I wrote and labelled six event-order queries of my own (E01–E06).
+- **Decision:**
+  - Public requests: 19/24, with nothing lost; calibration unchanged at 28/46.
+  - E01–E06: 3/6. The misses are reported, not tuned away.
+  - Checked on a temporary copy with the cp3 `temporal.py`/`reject.py`: the new tests fail there.
+  - The agent's Phase 1 note said "cyclist first appears at about 29 s". A 0.5 s grid showed 32.5 s, and NOTES was corrected.
+
+### 19. Agent's proposed bottleneck rejected by the profile
+- **Check:** The agent's plan named multi-threaded decoding as the likely indexing bottleneck, at about a third of the build. I asked for GPU-synchronized stage timers and a benchmark harness first.
+  The timers showed decoding is 7.2 of 47.7 s, and PyAV threading was already enabled. Text encoding, by contrast, was 94 % of warm latency, at 1–3 encoder calls per request.
+- **Decision:** Changed the improvement to one text-encoder call per request. Recorded as the accepted/changed/rejected suggestion in REPORT.md section 6.
+
+### 20. Verifying the improvement changes nothing but latency
+- **Check:** Compared the batched and unbatched paths on all 76 queries I hold: there were 0 answer differences, embeddings differed by at most 1.6e-4 and scores by at most 1e-4.
+  Ran the full benchmark (same device, queries, inputs and resolution) plus a same-session re-run of the old path as a control.
+- **Decision:** Shipped it.
+  - Warm median 33.4 → 20.5 ms; p95 52.5 → 29.5 ms.
+  - The control reproduced 33.4 / 52.7 ms.
+  - The agent's 17 ms estimate was wrong; the measured figure is reported.
+
+### 21. Separate-collection check
+- **Check:** Copied the tracked files and renamed the four MP4s into another folder. Ran both commands with five new requests, including an absent one and an empty one, on CUDA and on CPU.
+- **Decision:** Both ran without edits, and CPU matched GPU. The empty request returned a low-score FOUND, so it now returns NOT_FOUND, with a test. The public answers are unchanged.
+

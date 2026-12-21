@@ -79,7 +79,7 @@ Encoder calls fell from 45 to 24; the three-call requests went from about 51 to 
 ## 4. Two timestamped failure analyses
 
 **Q07 "small red fire hydrant on grass at the edge of a parking lot": a genuine match rejected at V2 @ 48.0 s.**
-- Retrieval is right: V2 @ 48.0 is in the labelled window and shows the hydrant on the grass verge, top-left.
+- Retrieval is right: V2 @ 48.0 is in the labelled window and shows the hydrant on the grass behind the parked cars, left of centre.
 - The NOT_FOUND check scores the phrase "small red fire hydrant" at only **0.085**, below τ = 0.105. Meanwhile "parking lot" scores 0.162 on the same frame.
 - Cause: the hydrant is about 15 px tall at 1080p, about 7 px in the 960×540 decode, so a few pixels inside the smallest 256 px tile.
 - The rule assumes the main object occupies a resolvable part of some view. My calibration set (C3.5) had no object this small, so τ was not exposed to it.

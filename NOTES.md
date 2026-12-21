@@ -661,3 +661,27 @@ Answers: `results/cp4_parser/answers.json`.
 - Cold-start model loading (10.6 s): this would need a text-only model load or a serialized model, so a larger change with more risk.
 
 Both are recorded as the next steps.
+
+## C4.5 Final checks
+
+**Final answers**
+- `answers.json` = `results/cp4/answers.json`, which is identical to the answers recorded by the final benchmark.
+- Supporting files: contact sheet, top-5 ranked evidence, and `results/cp4/comparison.md`.
+- The FOUND frames for Q21–Q24 were checked visually on the sheet.
+
+**Separate collection, no source edits**
+- Setup: a copy of the tracked files, with the four MP4s renamed (`lobby_cam`, `lot_7`, `gym-east`, `hall_04`) in another folder, and five new requests:
+  - "after the bus is gone";
+  - "Before the cyclist appears, …";
+  - a corridor snack table;
+  - "a giraffe next to the bleachers";
+  - an empty string.
+- Result:
+  - `main.py index` and `main.py search` ran unchanged;
+  - video IDs came from the file stems;
+  - the giraffe request returned NOT_FOUND;
+  - the others returned plausible moments (lot_7 @ 52.0, lot_7 @ 19.5, hall_04 @ 49.5);
+  - `--device cpu` gave the same answers (725 ms median per request).
+- The empty request returned a low-score FOUND. It now returns NOT_FOUND, with a test; the public answers are unchanged.
+
+**Report:** `REPORT.md`, at most two pages, holds the measurements, the improvement, two timestamped failure analyses (Q07 V2 @ 48.0, Q16 V2 @ 22.0), the separate-collection check, and the accepted/changed/rejected suggestion.

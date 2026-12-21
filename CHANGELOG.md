@@ -6,6 +6,27 @@ All notable changes per checkpoint. Each checkpoint is tagged (`cp1`, `cp2`, ...
 ### Added
 - `docs/`: code documentation generated with [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki) 2.0.0 (provider `claude-code`, model `claude-sonnet-5-5`) from commit `9261131`, then checked by hand against the source. `docs/overview.md` is the readable page; `docs/index.html` is CodeWiki's viewer for GitHub Pages. No code changes.
 
+## [cp4] — Checkpoint 4: final requests, event order, repeated-search latency
+Frozen baseline: the cp3 code (tag `cp3`) was run unchanged on all 24 requests first; results are in `results/cp3_frozen_on_cp4/`.
+### Added
+- `REPORT.md`: the two-page cp4 report.
+- `scripts/benchmark.py`: index build (fresh process ×3), cold start (fresh process ×3) and warm per-request latency (1 warm-up and 5 timed passes, GPU-synchronized, caching disclosed). Results in `results/cp4_bench/` (`baseline.json`, `final.json`, and the control `baseline_rerun.json`).
+- `Encoder.encode_queries()`; `Searcher(batch_text=True)` encodes all of a request's texts in one call (`False` = cp3 path).
+- `experiments/event_queries.json` (E01–E06): my own event-order validation queries, labelled in `dev_labels.json`, with Q21–Q24 labels.
+- `results/cp4/` (answers, contact sheet, ranked evidence, comparison) and `results/cp4_parser/`.
+- Tests: leading relation clause, perfect-tense tails, clothing versus accessories, one encoder call per request, empty request. 24 tests in total.
+- NOTES C4.1–C4.5; AGENT_LOG 17–21.
+### Changed
+- `clipsearch/temporal.py`: "After/Before X, Y" leading clauses; "has arrived/appeared/…" tails; no "the" before "someone"; a gerund reference becomes "a person …".
+- `clipsearch/reject.py`: clothing is a detail, never the rejection object.
+- `clipsearch/search.py`: one text-encoder call per request; an empty request returns NOT_FOUND.
+- `clipsearch/indexer.py`: GPU-synchronized stage timers (decode, views, embed) in the manifest. Measurement only; the embeddings are bit-identical.
+- `experiments/compare_results.py`: `--names`; unchanged rows are no longer labelled.
+- `answers.json` and `contact_sheet.jpg`: 24 requests, 19/24 against my labels; version 0.4.0.
+- Warm latency: median 33.4 → 20.5 ms and p95 52.5 → 29.5 ms, with identical answers.
+### Not changed
+- CLI, index format, sampling, views, model, the rejection threshold, and the FOUND/NOT_FOUND formats.
+
 ## [cp3] — Checkpoint 3: rejecting requests with no matching evidence
 Frozen baseline: the cp2 code (`48f976e`) was run unchanged on the 20 requests before any change; results are in `results/cp2_baseline/`.
 ### Added
