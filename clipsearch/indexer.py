@@ -34,6 +34,13 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
     reuse_thr = DEFAULT_REUSE_THR if reuse_thr is None else reuse_thr
     t_start = time.perf_counter()
     device = pick_device(device)
+
+    def tick() -> float:
+        """Wall clock after the GPU has finished queued work, so stage times are not misattributed."""
+        if device.startswith("cuda"):
+            torch.cuda.synchronize()
+        return time.perf_counter()
+
     videos = list_videos(videos_dir)
     enc = Encoder(model_name, pretrained, device)
     log(f"[index] {len(videos)} videos | model {model_name}/{pretrained} | device {describe_device(device)} | "
@@ -42,7 +49,7 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
     all_emb: list[np.ndarray] = []
     frames_meta: list[dict] = []
     video_meta: list[dict] = []
-    t_embed = 0.0
+    t_embed = t_decode = t_views = 0.0
     view_names = None
     stats = {"views_total": 0, "views_encoded": 0}
 
@@ -66,12 +73,19 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
             nonlocal pending, t_embed
             if not pending:
                 return
-            t0 = time.perf_counter()
+            t0 = tick()
             computed.append(enc.encode_views(torch.cat(pending)))
-            t_embed += time.perf_counter() - t0
+            t_embed += tick() - t0
             pending = []
 
-        for fr in iter_sampled_frames(path, fps, info, out_size):
+        frames = iter_sampled_frames(path, fps, info, out_size)
+        while True:
+            t0 = tick()
+            fr = next(frames, None)        # decode (CPU, FFmpeg) up to the next sampled frame
+            t_decode += tick() - t0
+            if fr is None:
+                break
+            t0 = tick()
             if boxes is None:
                 h, w = fr.rgb.shape[:2]
                 boxes = view_boxes(w, h, view_set)
@@ -99,6 +113,7 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
                 for v, i in zip(ch, ids):
                     ref_id[v] = i
             rows.append(list(ref_id))
+            t_views += tick() - t0
             frames_meta.append({"video_id": vid, "frame_idx": fr.frame_idx, "time_s": fr.time_s})
             if sum(len(x) for x in pending) >= BATCH_VIEWS:
                 flush()
@@ -139,7 +154,8 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
         "n_frames": int(emb.shape[0]),
         "n_views_embedded": int(emb.shape[0] * emb.shape[1]),
         "embedding_shape": list(emb.shape),
-        "timing_s": {"total": round(total_s, 3), "model_load": round(enc.load_s, 3), "embed": round(t_embed, 3)},
+        "timing_s": {"total": round(total_s, 3), "model_load": round(enc.load_s, 3), "decode": round(t_decode, 3),
+                     "views": round(t_views, 3), "embed": round(t_embed, 3)},
         "env": {"python": sys.version.split()[0], "torch": torch.__version__,
                 "open_clip": __import__("open_clip").__version__, "platform": platform.platform()},
         "created_unix": int(time.time()),
@@ -148,7 +164,8 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
     manifest["index_bytes"] = size
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     log(f"[index] wrote {out} | {emb.shape[0]} frames x {emb.shape[1]} views x {emb.shape[2]} dims | "
-        f"{size / 1e6:.2f} MB | total {total_s:.1f}s (model load {enc.load_s:.1f}s, embed {t_embed:.1f}s)")
+        f"{size / 1e6:.2f} MB | total {total_s:.1f}s (model load {enc.load_s:.1f}s, decode {t_decode:.1f}s, "
+        f"views {t_views:.1f}s, embed {t_embed:.1f}s)")
     return manifest
 
 
