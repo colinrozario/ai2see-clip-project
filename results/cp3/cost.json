@@ -1,0 +1,10 @@
+{
+ "latency_ms_median": {
+  "no_rejection": 18.5,
+  "with_rejection": 33.9
+ },
+ "repeats": 5,
+ "queries": 20,
+ "device": "cuda",
+ "extra_work": "one extra text encoding (4 templates) of the main-object phrase + one [V, D] dot product per query; no change to the index"
+}
