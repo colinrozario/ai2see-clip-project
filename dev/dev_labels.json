@@ -1,0 +1,106 @@
+{
+ "_note": "DEVELOPMENT LABELS for offline verification/ablation ONLY. Written by hand from looking at the clips. Never read by main.py or the clipsearch package. Each entry lists acceptable [video_id, start_s, end_s] windows.",
+ "Q01": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "Q02": [
+  [
+   "V2",
+   13.5,
+   19.5
+  ]
+ ],
+ "Q03": [
+  [
+   "V2",
+   28.5,
+   39.5
+  ]
+ ],
+ "Q04": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "Q05": [
+  [
+   "V2",
+   40,
+   60
+  ]
+ ],
+ "D01": [
+  [
+   "V2",
+   13.5,
+   23.5
+  ]
+ ],
+ "D02": [
+  [
+   "V2",
+   28.5,
+   39.5
+  ]
+ ],
+ "D03": [
+  [
+   "V1",
+   0,
+   5
+  ]
+ ],
+ "D04": [
+  [
+   "V1",
+   5.5,
+   13
+  ]
+ ],
+ "D05": [
+  [
+   "V2",
+   0,
+   60
+  ]
+ ],
+ "D06": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "D07": [
+  [
+   "V2",
+   40,
+   60
+  ],
+  [
+   "V2",
+   29,
+   31
+  ]
+ ],
+ "D08": [
+  [
+   "V2",
+   0,
+   60
+  ]
+ ],
+ "D09": [
+  [
+   "V1",
+   3,
+   6
+  ]
+ ]
+}
