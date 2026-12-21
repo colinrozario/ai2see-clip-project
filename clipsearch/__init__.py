@@ -1,3 +1,3 @@
 """clipsearch: natural-language moment retrieval over a local video archive."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
