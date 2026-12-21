@@ -12,7 +12,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser()
 ap.add_argument("before"); ap.add_argument("after"); ap.add_argument("--out", default=None)
+ap.add_argument("--names", default="baseline,cp3", help="column names for before,after")
 a = ap.parse_args()
+NB, NA = a.names.split(",")
 lab = json.loads((ROOT / "experiments/dev_labels.json").read_text())
 texts = {q["id"]: q["text"] for q in json.loads((ROOT / "queries.json").read_text(encoding="utf-8-sig"))}
 B = json.loads(Path(a.before).read_text()); A = json.loads(Path(a.after).read_text())
@@ -29,7 +31,7 @@ def correct(r):
     return r["status"] == "FOUND" and any(r["video_id"] == v and s <= r["time_s"] <= e for v, s, e in w)
 
 
-lines = ["| Q | request | truth | baseline | correct | cp3 | correct | change |", "|---|---|---|---|---|---|---|---|"]
+lines = [f"| Q | request | truth | {NB} | correct | {NA} | correct | change |", "|---|---|---|---|---|---|---|---|"]
 cnt = dict(b=0, a=0, rej=0, lost=0, fm_b=0, fm_a=0)
 for b, x in zip(B, A):
     w = lab[b["id"]]
@@ -41,12 +43,12 @@ for b, x in zip(B, A):
         cnt["rej"] += b["status"] == "FOUND" and x["status"] == "NOT_FOUND"
     elif cb and not ca:
         cnt["lost"] += 1
-    change = ("false match rejected" if not w and cb != ca and ca else "genuine match lost" if cb and not ca
-              else "wrong moment -> NOT_FOUND" if w and not cb and x["status"] == "NOT_FOUND" else "" if show(b) == show(x) else "moved")
+    change = "" if show(b) == show(x) else ("false match rejected" if not w and cb != ca and ca else "genuine match lost" if cb and not ca
+              else "wrong moment -> NOT_FOUND" if w and not cb and x["status"] == "NOT_FOUND" else "moved")
     lines.append(f"| {b['id']} | {texts[b['id']][:70]} | {truth} | {show(b)} | {'yes' if cb else 'no'} | {show(x)} | {'yes' if ca else 'no'} | {change} |")
 n = len(B)
-summary = (f"\n**Correct:** baseline {cnt['b']}/{n}, cp3 {cnt['a']}/{n}. "
-           f"**False matches** (FOUND on an absent request): baseline {cnt['fm_b']}, cp3 {cnt['fm_a']} "
+summary = (f"\n**Correct:** {NB} {cnt['b']}/{n}, {NA} {cnt['a']}/{n}. "
+           f"**False matches** (FOUND on an absent request): {NB} {cnt['fm_b']}, {NA} {cnt['fm_a']} "
            f"({cnt['rej']} rejected). **Genuine matches lost:** {cnt['lost']}.\n")
 text = "\n".join(lines) + "\n" + summary
 print(text)
