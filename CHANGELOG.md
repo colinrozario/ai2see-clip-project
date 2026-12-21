@@ -2,6 +2,10 @@
 
 All notable changes per checkpoint. Each checkpoint is tagged (`cp1`, `cp2`, ...) so earlier versions stay reproducible.
 
+## [Unreleased]
+### Added
+- `docs/`: code documentation generated with [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki) 2.0.0 (provider `claude-code`, model `claude-sonnet-5-5`) from commit `9261131`, then checked by hand against the source. `docs/overview.md` is the readable page; `docs/index.html` is CodeWiki's viewer for GitHub Pages. No code changes.
+
 ## [cp1] — Checkpoint 1: Find the moment
 ### Added
 - `main.py index` / `main.py search` CLI and the `clipsearch/` package.

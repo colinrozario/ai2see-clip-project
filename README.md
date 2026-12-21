@@ -5,6 +5,7 @@ strongest frame: `video_id` + `time_s` (seconds from the start of that MP4).
 
 **Checkpoint 1 result:** all 5 task queries land on a frame showing the requested evidence (see
 [`contact_sheet.jpg`](contact_sheet.jpg)). Method, experiments and failure analysis are in [`NOTES.md`](NOTES.md).
+Generated code documentation (architecture, index format, scoring, temporal parser) is in [`docs/overview.md`](docs/overview.md).
 
 ![contact sheet](contact_sheet.jpg)
 
@@ -114,6 +115,7 @@ by `experiments/dev_eval.py` for experiments and is never read by `main.py` or `
 | `experiments/` | Dev queries, dev labels and ablation runner (experiments only) |
 | `tests/` | Unit tests |
 | `NOTES.md` | Experiments, measurements, failure analysis |
+| `docs/` | Code documentation generated with CodeWiki and checked by hand (`overview.md`; `index.html` viewer) |
 | `AGENT_LOG.md` | Coding-agent log: instruction → check → decision |
 | `CHANGELOG.md` | Changes per checkpoint |
 
