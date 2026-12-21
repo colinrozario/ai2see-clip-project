@@ -53,13 +53,23 @@ class VideoInfo:
     extra: dict = field(default_factory=dict)
 
 
-def iter_sampled_frames(path: str | Path, fps: float, info: VideoInfo) -> Iterator[SampledFrame]:
+def probe_size(path: str | Path) -> tuple[int, int]:
+    """(width, height) of the first video stream, without decoding."""
+    with av.open(str(path)) as c:
+        cc = c.streams.video[0].codec_context
+        return cc.width, cc.height
+
+
+def iter_sampled_frames(path: str | Path, fps: float, info: VideoInfo,
+                        out_size: tuple[int, int] | None = None) -> Iterator[SampledFrame]:
     """Decode the video once, yielding the first frame at or after each target time on a
     uniform grid of `fps` samples per second (0, 1/fps, 2/fps, ...). Streaming keeps memory
     flat regardless of video length. `info` is filled in as decoding proceeds.
 
     Every frame is decoded (H.264 inter-frames need their references anyway); only kept
-    frames are converted to RGB, which is the expensive step.
+    frames are converted to RGB, which is the expensive step. If `out_size` (w, h) is given the
+    conversion also downscales (FFmpeg swscale), so no pixels are moved that the encoder would
+    throw away anyway.
     """
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
@@ -80,7 +90,11 @@ def iter_sampled_frames(path: str | Path, fps: float, info: VideoInfo) -> Iterat
                 t = idx / rate
             last_t = t
             if t + 1e-6 >= next_t:  # tolerance: keep a frame sitting exactly on k/fps
-                rgb = frame.to_ndarray(format="rgb24")
+                if out_size is not None:
+                    rgb = frame.to_ndarray(format="rgb24", width=out_size[0], height=out_size[1],
+                                           interpolation="AREA")
+                else:
+                    rgb = frame.to_ndarray(format="rgb24")
                 info.height, info.width = rgb.shape[:2]
                 info.n_frames_sampled += 1
                 yield SampledFrame(round(float(t), 3), idx, rgb)

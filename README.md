@@ -1,55 +1,110 @@
-# AI2SEE — Natural-language search over a video archive
+# AI2SEE: natural-language search over a video archive
 
-Index a folder of silent videos once, then answer natural-language questions with the single strongest
-frame: `video_id` + `time_s` (seconds from the start of that MP4).
+Index a folder of silent videos once. Then answer natural-language questions with the single
+strongest frame: `video_id` + `time_s` (seconds from the start of that MP4).
 
-> Status: Checkpoint 1 in progress. Sections marked _TBD_ are filled as each phase lands.
+**Checkpoint 1 result:** all 5 task queries land on a frame showing the requested evidence (see
+[`contact_sheet.jpg`](contact_sheet.jpg)). Method, experiments and failure analysis are in [`NOTES.md`](NOTES.md).
+
+![contact sheet](contact_sheet.jpg)
 
 ## Setup
 
-Python 3.10+ (developed on 3.13, Windows 11).
+Python 3.10+ (developed on Python 3.13, Windows 11, RTX 2050 4 GB; also runs on CPU).
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate    Linux/macOS: source .venv/bin/activate
+# Windows: .venv\Scripts\activate      Linux/macOS: source .venv/bin/activate
 
-# GPU (optional, CUDA 12.8 build):
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-# CPU-only alternative:
-# pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# 1) torch: pick ONE
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128   # NVIDIA GPU
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu     # CPU only
 
+# 2) everything else (pinned)
 pip install -r requirements.txt
 ```
 
-The code picks CUDA automatically when available and falls back to CPU (`--device cpu` forces it).
+The first run downloads the model weights from the Hugging Face Hub (about 0.4 GB) into the
+standard HF cache. No credentials are needed.
 
-## Usage (from repository root)
+## Usage (from the repository root)
 
 ```bash
 python main.py index  --videos videos --out index
 python main.py search --index index --queries queries.json --out answers.json
 ```
 
-- Videos are discovered in `--videos` and named by video ID (`V1.mp4` → `V1`).
-- `queries.json`: JSON array of `{"id", "text"}`. Output: JSON array with exactly one item per input, same order:
-  `{"id", "status", "video_id", "time_s", "score"}`.
+- Every video file in `--videos` is indexed. Its ID is the file name stem (`V1.mp4` → `V1`).
+- `search` only reads the index directory and the query file. It never touches the videos, so a second
+  process (or machine) can query an index built elsewhere.
+- Input: a JSON array of `{"id", "text"}`. Output: a JSON array with exactly one item per input, in input order:
 
-## Method — _TBD_
-## Score meaning — _TBD_
-## Results and measurements — _TBD_ (see `NOTES.md`)
+```json
+[{"id": "Q03", "status": "FOUND", "video_id": "V2", "time_s": 34.0, "score": 0.1801}]
+```
+
+- `--device auto|cuda|cpu` (default `auto`: CUDA when available).
+- Experiment flags (defaults are the submitted configuration): `index --model --pretrained --fps --views`.
+
+### Score
+
+`score` is the ranking score of the returned frame. It is a cosine similarity between the query's text embedding and the frame's
+image embeddings: `0.5·cos(full frame) + 0.5·max over the 11 views`, averaged with its 1-second moving average.
+It is useful for **ranking within one query**. It is **not** a calibrated probability, and values from different queries
+are not directly comparable. Typical matches with SigLIP2 score about 0.15–0.20.
+
+## Method (summary)
+
+1. **Sampling:** every frame is decoded once (PyAV/FFmpeg). Frames are kept on a uniform **2 fps** grid by presentation timestamp,
+   so `time_s` is exact relative to the supplied MP4.
+2. **Multi-view crops:** each frame becomes 11 square views (the letterboxed full frame + 2 large + 8 small overlapping tiles), so
+   small objects such as a cyclist or a distant pedestrian stay visible to a 256 px encoder, and nothing at the edges of a 16:9 frame is cropped away.
+3. **Encoder:** OpenCLIP `ViT-B-16-SigLIP2-256` / `webli`, fp16 on GPU. The index stores L2-normalised fp16 embeddings.
+4. **Query:** imperative lead-ins ("Find", "Show") are removed, then 4 generic prompt templates are averaged.
+5. **Before/after:** "X after Y is gone" / "X before Y arrives" is split. Y's peak episode in each video is located, and X is
+   searched only on the correct side of it (details in NOTES §4).
+6. **Pick:** temporally smoothed scores (1 s window, never across videos). The argmax over the whole collection is returned.
+
+## Results and measurements
+
+_Final numbers for the submitted configuration; see NOTES §7._
+
+## Verification
+
+```bash
+python scripts/check_answers.py --queries queries.json --answers answers.json --index index   # format contract
+python scripts/contact_sheet.py --answers answers.json --queries queries.json --videos videos --out contact_sheet.jpg
+python -m pytest -q tests                                                                     # parser unit tests
+python dev/dev_eval.py index                                                                  # dev-set ablation
+```
+
+`dev/dev_labels.json` holds hand-made time windows for the 5 task queries and 9 extra dev queries. **It is used only
+by `dev/dev_eval.py` for experiments and is never read by `main.py` or `clipsearch/`.**
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
 | `main.py` | CLI (`index`, `search`) |
-| `clipsearch/` | Library code (sampling, embedding, index I/O, search) |
-| `scripts/` | Verification and contact-sheet tools |
-| `NOTES.md` | Measurements, experiments, failure analysis |
-| `AGENT_LOG.md` | Instruction → check → decision log for the coding agent |
+| `clipsearch/video.py` | Video discovery, PTS-preserving 2 fps sampling |
+| `clipsearch/views.py` | Multi-view crop layout |
+| `clipsearch/model.py` | OpenCLIP encoder wrapper, on-device preprocessing, prompt ensembling |
+| `clipsearch/indexer.py` | `index` command, index format |
+| `clipsearch/search.py` | `search` command, scoring and smoothing |
+| `clipsearch/temporal.py` | Before/after query parsing and masking |
+| `scripts/` | Contact sheet and answer-format checker |
+| `dev/` | Dev queries, dev labels and ablation runner (experiments only) |
+| `tests/` | Unit tests |
+| `NOTES.md` | Experiments, measurements, failure analysis |
+| `AGENT_LOG.md` | Coding-agent log: instruction → check → decision |
 | `CHANGELOG.md` | Changes per checkpoint |
 
 ## Credits
 
-- Footage: MEVA (Kitware Inc. / IARPA), CC BY 4.0 — see `CREDIT.txt`. The MP4s are **not** in this repository.
-- Libraries/models: cited in `NOTES.md` once selected.
+- **Footage:** MEVA, Kitware Inc. / IARPA, CC BY 4.0. See `CREDIT.txt`. The MP4s are **not** in this repository.
+- **OpenCLIP** (`open_clip_torch`, MIT): model loading, tokenizers, pretrained weights.
+- **SigLIP 2** weights (`timm/ViT-B-16-SigLIP2-256`, Google, Apache-2.0) via the Hugging Face Hub.
+  The models compared in NOTES are OpenAI/LAION CLIP ViT-B-32 (laion2b) and Meta PE-Core-B-16.
+- **PyAV** (FFmpeg bindings) for decoding, **OpenCV** for the contact sheet, **NumPy**, **PyTorch**.
+- The prompt-ensembling idea comes from Radford et al., *Learning Transferable Visual Models From Natural Language Supervision* (2021).
+- Code written with the Claude Code agent (see `AGENT_LOG.md`). No third-party code was copied verbatim.

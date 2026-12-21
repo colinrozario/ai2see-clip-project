@@ -23,24 +23,38 @@ ap = argparse.ArgumentParser()
 ap.add_argument("indexes", nargs="+")
 ap.add_argument("--agg", default="max")
 ap.add_argument("--smooth", default="1.0")
+ap.add_argument("--resid", default="0")
+ap.add_argument("--temporal", default="1")
+ap.add_argument("--stride", type=int, default=1, help="keep every k-th indexed frame (emulates a lower fps)")
 args = ap.parse_args()
 for idx_dir in args.indexes:
     index = Index(idx_dir)
+    if args.stride > 1:  # emulate sparser sampling from the same index
+        keep = np.concatenate([np.arange(a, b, args.stride) for a, b in index.segments.values()])
+        index.emb, index.resid = index.emb[keep], index.resid[keep]
+        index.video_ids, index.times = index.video_ids[keep], index.times[keep]
+        index.fps = index.fps / args.stride
+        index.segments, pos = {}, 0
+        for v in dict.fromkeys(index.video_ids):
+            n = int((index.video_ids == v).sum()); index.segments[v] = (pos, pos + n); pos += n
     s = None
     for agg in args.agg.split(","):
-        for sm in [float(x) for x in args.smooth.split(",")]:
+        for sm, rs in [(float(x), float(y)) for x in args.smooth.split(",") for y in args.resid.split(",")]:
             if s is None:
                 s = Searcher(index, agg=agg, smooth_s=sm)
-            s.agg, s.window = agg, max(1, int(round(sm * index.fps)) | 1)
-            hits, rows = 0, []
+            s.resid = rs; s.temporal = args.temporal == '1'; s.agg, s.window = agg, max(1, int(round(sm * index.fps)) | 1)
+            hits, rows, seps = 0, [], []
             for q in queries:
                 a = s.answer(q["id"], q["text"])
-                raw = s.frame_scores(q["text"])
-                rank = 0.5 * (raw + smooth(raw, index.segments, s.window))
+                rank, _ = s.ranked(q["text"])
                 order = np.argsort(-rank)
                 first_ok = next(r for r, i in enumerate(order) if ok(index.video_ids[i], index.times[i], labels[q["id"]]))
+                inside = np.array([ok(index.video_ids[i], index.times[i], labels[q["id"]]) for i in range(len(rank))])
+                fin = np.isfinite(rank)
+                r0 = np.where(fin, rank, np.nan)
+                seps.append((np.nanmax(np.where(inside, r0, np.nan)) - (np.nanmax(np.where(~inside, r0, np.nan)) if (~inside & fin).any() else np.nanmin(r0))) / np.nanstd(r0))
                 h = ok(a["video_id"], a["time_s"], labels[q["id"]])
                 hits += h
                 rows.append(f"{q['id']}:{'+' if h else '-'}{a['video_id']}@{a['time_s']:g}" + ("" if h else f"(r{first_ok})"))
             m = index.manifest
-            print(f"{Path(idx_dir).name:<22} agg={agg:<13} sm={sm} hits={hits}/{len(queries)} | " + " ".join(rows))
+            print(f"{Path(idx_dir).name + (f'/k{args.stride}' if args.stride > 1 else ''):<22} agg={agg:<13} sm={sm} rs={rs} hits={hits}/{len(queries)} sep={np.mean(seps):+.2f} | " + " ".join(rows))

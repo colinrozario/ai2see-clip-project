@@ -11,6 +11,7 @@ import numpy as np
 
 from .device import pick_device
 from .model import Encoder
+from .temporal import allowed_mask, parse
 
 LEAD_IN = re.compile(
     r"^\s*(please\s+)?(find|show( me)?|locate|search( for)?|look( for)?|identify|get|return|retrieve|"
@@ -40,6 +41,13 @@ class Index:
         for i, v in enumerate(self.video_ids):
             s, _ = self.segments.get(v, (i, i))
             self.segments[v] = (s, i + 1)
+        # "foreground" embeddings: each view minus its per-video temporal mean, re-normalized.
+        # Fixed cameras => the mean is ~the static background; the residual keeps what changes
+        # (people, vehicles). Computed at load time from the saved index (no extra indexing pass).
+        self.resid = np.empty_like(self.emb)
+        for s, e in self.segments.values():
+            r = self.emb[s:e] - self.emb[s:e].mean(0, keepdims=True)
+            self.resid[s:e] = r / np.maximum(np.linalg.norm(r, axis=-1, keepdims=True), 1e-6)
 
 
 def aggregate_views(sims: np.ndarray, names: list[str], mode: str) -> np.ndarray:
@@ -68,8 +76,10 @@ def smooth(scores: np.ndarray, segments: dict, window: int) -> np.ndarray:
 
 
 class Searcher:
-    def __init__(self, index: Index, device="auto", agg="max", smooth_s=1.0):
+    def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True):
         self.index = index
+        self.temporal = temporal
+        self.resid = resid
         m = index.manifest["model"]
         self.enc = Encoder(m["name"], m["pretrained"], pick_device(device))
         self.agg = agg
@@ -78,12 +88,30 @@ class Searcher:
     def frame_scores(self, text: str) -> np.ndarray:
         q = self.enc.encode_query(clean_query(text))
         sims = self.index.emb @ q  # [N, V]
+        if self.resid:
+            sims = sims + self.resid * (self.index.resid @ q)
         return aggregate_views(sims, self.index.view_names, self.agg)
 
-    def answer(self, qid: str, text: str) -> dict:
-        raw = self.frame_scores(text)
+    def ranked(self, text: str) -> tuple[np.ndarray, list]:
+        """Per-frame ranking score (-inf where a temporal constraint excludes the frame)."""
+        tq = parse(text) if self.temporal else parse("")
+        debug: list = []
+        raw = self.frame_scores(tq.main if tq.relation else text)
         rank = 0.5 * (raw + smooth(raw, self.index.segments, self.window))
+        if tq.relation:
+            ent = {e: smooth(self.frame_scores(e), self.index.segments, self.window) for e in tq.entities}
+            mask = allowed_mask(tq, ent, self.index.segments, self.index.times, debug)
+            debug.insert(0, f"main={tq.main!r} {tq.relation} {tq.entities}")
+            if mask is not None:
+                rank = np.where(mask, rank, -np.inf)
+            else:
+                debug.append("constraint not applicable; searched all frames")
+        return rank, debug
+
+    def answer(self, qid: str, text: str) -> dict:
+        rank, debug = self.ranked(text)
         i = int(np.argmax(rank))
+        self.last_debug = debug
         return {"id": qid, "status": "FOUND", "video_id": str(self.index.video_ids[i]),
                 "time_s": round(float(self.index.times[i]), 2), "score": round(float(rank[i]), 4)}
 

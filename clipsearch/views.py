@@ -61,6 +61,17 @@ def view_boxes(width: int, height: int, view_set: str) -> list[tuple[str, tuple[
     return out
 
 
+def min_view_px(width: int, height: int, view_set: str) -> int:
+    """Side length (source pixels) of the smallest view, which sets the needed decode resolution."""
+    levels = VIEW_SETS[view_set]
+    short = min(width, height)
+    if "s2" in levels:
+        return short // 2
+    if "s1" in levels:
+        return short
+    return max(width, height)
+
+
 def make_views(rgb: np.ndarray, boxes) -> list[Image.Image]:
     img = Image.fromarray(rgb)
     views = []

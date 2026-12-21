@@ -20,8 +20,8 @@ import torch
 from . import __version__
 from .device import describe_device, pick_device
 from .model import DEFAULT_MODEL, DEFAULT_PRETRAINED, Encoder
-from .video import VideoInfo, iter_sampled_frames, list_videos
-from .views import view_boxes
+from .video import VideoInfo, iter_sampled_frames, list_videos, probe_size
+from .views import min_view_px, view_boxes
 
 DEFAULT_FPS = 2.0
 DEFAULT_VIEWS = "s2"
@@ -46,6 +46,11 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
     for vid, path in videos:
         t_v = time.perf_counter()
         info = VideoInfo()
+        # Decode straight to the smallest resolution at which the smallest view still has at least
+        # the encoder's input size (e.g. 1080p -> 960x540 for 256 px tiles of half height).
+        w0, h0 = probe_size(path)
+        scale = min(1.0, enc.image_size / min_view_px(w0, h0, view_set))
+        out_size = None if scale >= 0.999 else (max(2, round(w0 * scale / 2) * 2), max(2, round(h0 * scale / 2) * 2))
         pending: list[torch.Tensor] = []
         n_pending_frames = 0
         vid_emb: list[np.ndarray] = []
@@ -62,7 +67,7 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
             vid_emb.append(feats.reshape(n_pending_frames, len(boxes), -1))
             pending, n_pending_frames = [], 0
 
-        for fr in iter_sampled_frames(path, fps, info):
+        for fr in iter_sampled_frames(path, fps, info, out_size):
             if boxes is None:
                 h, w = fr.rgb.shape[:2]
                 boxes = view_boxes(w, h, view_set)
@@ -80,7 +85,8 @@ def build_index(videos_dir, out_dir, device="auto", model_name=DEFAULT_MODEL, pr
             log(f"[index] WARNING: {vid}: no frames decoded, skipped")
             continue
         all_emb.append(np.concatenate(vid_emb))
-        video_meta.append({"video_id": vid, "file": path.name, "width": info.width, "height": info.height,
+        video_meta.append({"video_id": vid, "file": path.name, "width": w0, "height": h0,
+                           "decoded_as": [info.width, info.height],
                            "fps": info.fps, "duration_s": info.duration_s,
                            "frames_decoded": info.n_frames_decoded, "frames_sampled": info.n_frames_sampled,
                            "seconds": round(time.perf_counter() - t_v, 3)})
