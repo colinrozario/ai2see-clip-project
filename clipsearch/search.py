@@ -156,6 +156,8 @@ class Searcher:
         return object_evidence(self.index.emb[i], phrase, self._encode), phrase
 
     def answer(self, qid: str, text: str) -> dict:
+        if not (text or "").strip():
+            return {"id": qid, "status": "NOT_FOUND"}  # an empty request describes nothing to match
         if not self.batch_text:
             return self._answer(qid, text)
         texts = self._texts_for(text)

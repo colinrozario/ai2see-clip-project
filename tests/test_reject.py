@@ -95,3 +95,8 @@ def test_batched_text_encoding_one_call_same_answer():
         assert len(s.calls) == 1 and s._batch is None
         s.batch_text = False
         assert s.answer("demo", q) == batched
+
+
+def test_empty_request_is_not_found():
+    s = _searcher(OBJECT_TAU)
+    assert s.answer("demo", "   ") == {"id": "demo", "status": "NOT_FOUND"} and s.calls == []
