@@ -1,12 +1,74 @@
 [
- {"id": "P01", "text": "A man in a red beanie sitting on the pink bench in the waiting room."},
- {"id": "P02", "text": "An ATM machine against the back wall of the waiting room."},
- {"id": "P03", "text": "A brown patterned rolling suitcase next to a bench in the waiting room."},
- {"id": "P04", "text": "Rows of dark blue folding chairs set up on the gym floor."},
- {"id": "P05", "text": "A basketball hoop hanging above the gym floor."},
- {"id": "P06", "text": "Red wooden bleacher benches along the side of the gym."},
- {"id": "P07", "text": "A woman in a blue shirt standing behind the snack table."},
- {"id": "P08", "text": "A man in a grey sweatshirt with his hands behind his back near the lockers."},
- {"id": "P09", "text": "A white trailer building beyond the parking lot."},
- {"id": "P10", "text": "A white car parked next to the grass."}
+ {
+  "id": "P01",
+  "text": "A man in a red beanie sitting on the pink bench in the waiting room."
+ },
+ {
+  "id": "P02",
+  "text": "An ATM machine against the back wall of the waiting room."
+ },
+ {
+  "id": "P03",
+  "text": "A brown patterned rolling suitcase next to a bench in the waiting room."
+ },
+ {
+  "id": "P04",
+  "text": "Rows of dark blue folding chairs set up on the gym floor."
+ },
+ {
+  "id": "P05",
+  "text": "A basketball hoop hanging above the gym floor."
+ },
+ {
+  "id": "P06",
+  "text": "Red wooden bleacher benches along the side of the gym."
+ },
+ {
+  "id": "P07",
+  "text": "A woman in a blue shirt standing behind the snack table."
+ },
+ {
+  "id": "P08",
+  "text": "A man in a grey sweatshirt with his hands behind his back near the lockers."
+ },
+ {
+  "id": "P09",
+  "text": "A white trailer building beyond the parking lot."
+ },
+ {
+  "id": "P10",
+  "text": "A white car parked next to the grass."
+ },
+ {
+  "id": "P11",
+  "text": "Find a man in a grey sweatshirt and striped grey track pants standing with his hands clasped behind his back near the snack table."
+ },
+ {
+  "id": "P12",
+  "text": "Show a man in a red beanie and ripped jeans sitting on the pink bench with a dark blue bag at his feet."
+ },
+ {
+  "id": "P13",
+  "text": "Find the orange boom lift parked behind a row of cars next to a white SUV."
+ },
+ {
+  "id": "P14",
+  "text": "Show a woman in a blue shirt seated on a chair behind the snack table with drink cans in front of her."
+ },
+ {
+  "id": "P15",
+  "text": "Find a black backpack on the hallway floor with a person in a black jacket crouched over it."
+ },
+ {
+  "id": "P16",
+  "text": "Show a person in a dark jacket standing at the drinks table next to the gym bleachers."
+ },
+ {
+  "id": "P17",
+  "text": "Find a red SUV parked at the edge of the lot beside the grass."
+ },
+ {
+  "id": "P18",
+  "text": "Show a man in a dark coat reading a newspaper on a bench by the left wall of the waiting room."
+ }
 ]
