@@ -3,8 +3,11 @@
 Index a folder of silent videos once. Then answer natural-language questions with the single
 strongest frame: `video_id` + `time_s` (seconds from the start of that MP4).
 
-**Checkpoint 1 result:** all 5 task queries land on a frame showing the requested evidence (see
-[`contact_sheet.jpg`](contact_sheet.jpg)). Method, experiments and failure analysis are in [`NOTES.md`](NOTES.md).
+**Checkpoint 2 result (current):** 4 videos, 13 task queries; all 13 land on a frame showing the requested evidence
+(see [`contact_sheet.jpg`](contact_sheet.jpg)). The frozen cp1 baseline got 11/13: it found the right person at the wrong
+instant for two momentary actions (Q12 reaching, Q13 getting up). An action-aware re-scoring term fixes both with no change
+to the other 11 answers and no measurable cost. Method, experiments and the failure analysis are in [`NOTES.md`](NOTES.md)
+(cp2: sections C2.1–C2.5). Checkpoint 1 is reproducible from tag `cp1`.
 Generated code documentation (architecture, index format, scoring, temporal parser) is in [`docs/overview.md`](docs/overview.md).
 
 ![contact sheet](contact_sheet.jpg)
@@ -51,6 +54,7 @@ python main.py search --index index --queries queries.json --out answers.json
 
 `score` is the ranking score of the returned frame. It is a cosine similarity between the query's text embedding and the frame's
 image embeddings: `0.5·cos(full frame) + 0.5·max over the 11 views`, averaged with its 1-second moving average.
+For a momentary-action query (see Method step 7) it is the unsmoothed score plus the action bonus.
 It is useful for **ranking within one query**. It is **not** a calibrated probability, and values from different queries
 are not directly comparable. Typical matches with SigLIP2 score about 0.15–0.20.
 
@@ -66,38 +70,67 @@ are not directly comparable. Typical matches with SigLIP2 score about 0.15–0.2
 5. **Before/after:** "X after Y is gone" / "X before Y arrives" is split. Y's peak episode in each video is located, and X is
    searched only on the correct side of it (details in NOTES §4).
 6. **Pick:** temporally smoothed scores (1 s window, never across videos). The argmax over the whole collection is returned.
+7. **Momentary actions (cp2):** if the query contains an action verb such as getting up, reaching or bending (`clipsearch/action.py`),
+   smoothing is skipped. Each frame also gets a bonus for how much the query's best-matching view changed since the previous
+   sample, scaled to the query's own score spread. Only stored embeddings are used, so the index format is unchanged (details in NOTES C2.2–C2.3).
 
 ## Results and measurements
 
-| Query | Answer | Evidence at that frame |
-|---|---|---|
-| Q01 indoor waiting area with rows of benches | V1 @ 45.5 s | Waiting room, rows of black benches |
-| Q02 large white bus through the parking lot | V2 @ 19.0 s | Coach bus crossing the lot |
-| Q03 someone riding a bicycle between parked cars | V2 @ 34.0 s | Cyclist between the parked cars |
-| Q04 person seated on a pink or red bench near a window | V1 @ 35.0 s | Person seated on the pink bench by the windows |
-| Q05 pedestrian walking left after the bus and bicycle are gone | V2 @ 51.5 s | Lone pedestrian; bus and cyclist have left |
+Both result sets are committed: the frozen cp1 code on the cp2 data, and the cp2 code.
 
-| Measurement | Value |
+| | Frozen cp1 baseline | cp2 (current) |
+|---|---|---|
+| Answers | [`results/cp1_baseline/answers.json`](results/cp1_baseline/answers.json) | [`answers.json`](answers.json) = [`results/cp2/answers.json`](results/cp2/answers.json) |
+| Contact sheet | [`results/cp1_baseline/contact_sheet.jpg`](results/cp1_baseline/contact_sheet.jpg) | [`results/cp2/contact_sheet.jpg`](results/cp2/contact_sheet.jpg) |
+| Top-5 ranked evidence | [`results/cp1_baseline/ranked.json`](results/cp1_baseline/ranked.json) | [`results/cp2/ranked.json`](results/cp2/ranked.json) |
+| Correct (hand-labelled windows) | 11/13 task, 17/23 incl. dev queries | 13/13 task, 19/23 incl. dev queries |
+
+The same ranked evidence frames before and after the change, scored under both configurations:
+[`results/cp2/evidence_comparison.jpg`](results/cp2/evidence_comparison.jpg) (Q11–Q13) and
+[`results/cp2/evidence_comparison.json`](results/cp2/evidence_comparison.json) (all 13 queries).
+
+| Query | cp1 baseline | cp2 | Evidence at the cp2 frame |
+|---|---|---|---|
+| Q01 indoor waiting area with rows of benches | V1 @ 45.5 | V1 @ 45.5 | Waiting room, rows of black benches |
+| Q02 large white bus through the parking lot | V2 @ 19.0 | V2 @ 19.0 | Coach bus crossing the lot |
+| Q03 someone riding a bicycle between parked cars | V2 @ 34.0 | V2 @ 34.0 | Cyclist between the parked cars |
+| Q04 person seated on a pink or red bench near a window | V1 @ 35.0 | V1 @ 35.0 | Person seated on the pink bench by the windows |
+| Q05 pedestrian walking left after the bus and bicycle are gone | V2 @ 51.5 | V2 @ 51.5 | Lone pedestrian; bus and cyclist have left |
+| Q06 camouflage backpack on a black bench | V1 @ 31.0 | V1 @ 31.0 | Camo backpack on the bench |
+| Q07 red fire hydrant on the grass | V2 @ 48.0 | V2 @ 48.0 | Hydrant at the grass edge |
+| Q08 silver drink dispensers by the bleachers | V3 @ 47.0 | V3 @ 47.0 | Dispensers on the table by the bleachers |
+| Q09 orange snack packets near the lockers | V4 @ 51.0 | V4 @ 51.0 | Snack table by the lockers |
+| Q10 red top, left of the block of chairs | V3 @ 8.5 | V3 @ 8.5 | Person in red left of the chairs |
+| Q11 black jacket, green shoes, bun, bending over a bag | V4 @ 33.0 ✓ | V4 @ 27.5 ✓ | Bent over the bag |
+| Q12 light blue, reaching toward the drinks | V3 @ 47.5 ✗ | **V3 @ 53.5 ✓** | Arm extended over the drinks table |
+| Q13 blue shirt getting up from the chair | V4 @ 9.0 ✗ | **V4 @ 9.5 ✓** | Half-risen from the chair |
+
+| Measurement (4 videos, cp2) | Value |
 |---|---|
 | Model / weights | OpenCLIP `ViT-B-16-SigLIP2-256` / `webli` |
-| Device | CUDA, RTX 2050 4 GB, fp16 (CPU fallback verified) |
-| Frames | 3,600 decoded, 240 sampled, 2,640 views (1,332 encoded, rest reused) |
-| Index size | 4.07 MB |
-| Indexing time | 27.3 s for 2 min of video (incl. 10.7 s model load) |
-| Warm query latency | median about 55 ms (CUDA), about 250 ms (CPU) |
+| Device | CUDA, RTX 2050 4 GB, fp16 (CPU gives identical answers) |
+| Frames | 7,200 decoded, 480 sampled, 5,280 views (2,419 encoded, rest reused) |
+| Index size | 8.14 MB (unchanged by cp2) |
+| Indexing time | 42.5 s for 4 min of video (incl. 11.2 s model load) |
+| Warm query latency | median about 22 ms (CUDA; the same with and without the action term), about 395 ms (CPU) |
+| Peak process memory during search | about 2.6 GB (unchanged by cp2) |
 
-Details, ablations and the failure analysis are in NOTES §3–§7.
+Details, ablations and the failure analyses are in NOTES (cp1: §3–§7; cp2: C2.1–C2.5).
 
 ## Verification
 
 ```bash
 python scripts/check_answers.py --queries queries.json --answers answers.json --index index   # format contract
 python scripts/contact_sheet.py --answers answers.json --queries queries.json --videos videos --out contact_sheet.jpg
-python -m pytest -q tests                                                                     # parser unit tests
-python experiments/dev_eval.py index                                                                  # dev-set ablation
+python -m pytest -q tests                                                                     # parser + cp2 Q13 regression tests
+python experiments/dev_eval.py index --action 0,1                                            # dev-set ablation: cp1 vs cp2
+python experiments/action_ablation.py index                                                   # cp2 component ablation
+python experiments/measure_cost.py index                                                      # cp2 latency / memory
+python scripts/ranked_evidence.py --index index --queries queries.json --out ranked.json      # top-5 evidence per query
+python scripts/compare_evidence.py --index index --queries queries.json --videos videos --ids Q11,Q12,Q13 --out cmp.jpg
 ```
 
-`experiments/dev_labels.json` holds hand-made time windows for the 5 task queries and 10 extra dev queries. **It is used only
+`experiments/dev_labels.json` holds hand-made time windows for the 13 task queries and 10 extra dev queries (Q06–Q13 labelled after the frozen baseline run). **It is used only
 by `experiments/dev_eval.py` for experiments and is never read by `main.py` or `clipsearch/`.**
 
 ## Repository layout
@@ -111,9 +144,11 @@ by `experiments/dev_eval.py` for experiments and is never read by `main.py` or `
 | `clipsearch/indexer.py` | `index` command, index format |
 | `clipsearch/search.py` | `search` command, scoring and smoothing |
 | `clipsearch/temporal.py` | Before/after query parsing and masking |
-| `scripts/` | Contact sheet and answer-format checker |
-| `experiments/` | Dev queries, dev labels and ablation runner (experiments only) |
-| `tests/` | Unit tests |
+| `clipsearch/action.py` | cp2: momentary-action detection and change bonus |
+| `scripts/` | Contact sheet, answer-format checker, ranked-evidence dump, before/after evidence comparison |
+| `results/` | `cp1_baseline/` (frozen cp1 code on cp2 data) and `cp2/` result sets |
+| `experiments/` | Dev queries, dev labels, ablation runners and cost measurement (experiments only) |
+| `tests/` | Unit tests, including the cp2 Q13 regression test (`test_action.py`) |
 | `NOTES.md` | Experiments, measurements, failure analysis |
 | `docs/` | Code documentation generated with CodeWiki and checked by hand (`overview.md`; `index.html` viewer) |
 | `AGENT_LOG.md` | Coding-agent log: instruction → check → decision |

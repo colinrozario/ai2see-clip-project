@@ -40,3 +40,30 @@ Only real entries from this project are recorded here. Private chat transcripts 
   A z-scored ensemble of the two gave the identical 11/15.
 - **Decision:** SigLIP2 B/16, because unseen MEVA cameras are mostly wide shots with small people. No ensemble, because it doubled the cost for no gain.
   For efficiency I added and verified view-embedding reuse (half the encoder work; cosine 0.996 to full computation; same dev results).
+
+## Checkpoint 2
+
+### 7. Freeze the baseline before touching the code
+- **Instruction:** "Before editing your code, run your frozen baseline on the new queries and save the results" (brief), and "start Phase 1".
+- **Check:** `git diff --quiet HEAD -- clipsearch main.py` passed, so the code was identical to `cp1`. I built a 4-video index with it and saved the answers, contact sheet and top-5 ranked moments to `results/cp1_baseline/`.
+  The Q06–Q13 windows were labelled only after that, from full-resolution crops.
+- **Decision:** Score the baseline against those labels: 11/13, with misses on Q12 and Q13. Both found the right person at the wrong instant, so I investigated Q13.
+
+### 8. Diagnosing Q13 before changing anything
+- **Check:** The per-frame scores showed a flat seated plateau and a tie between 9.0 s and 9.5 s. Switching smoothing off changed the answer from 9.0 s to 9.5 s (correct), but only by 0.0001.
+  The embedding of the best-matching view did not change at all from 6.5 to 8.5 s, and changed clearly from 9.0 to 10.5 s.
+- **Decision:** Write the explanation and a prediction in NOTES C2.2 first. Then build one change: a change bonus from the query's own view, with no smoothing, for action queries only.
+
+### 9. Agent false positive caught by listing the gated queries
+- **Check:** After the change I printed which of the 23 queries the action regex flags. The agent's verb list contained `lift\w*`, which also matches the noun in dev query D06, "an orange boom lift".
+- **Decision:** Restricted it to the verb forms (`lift(s|ing|ed)`) and added the noun case to `tests/test_action.py`. Only Q11, Q12 and Q13 are flagged now.
+
+### 10. Is each part of the change needed?
+- **Check:** `experiments/action_ablation.py`: no smoothing alone 18/23, bonus plus smoothing 17/23, both together 19/23. Motion from any view (not the query's) 18/23. No gate 19/23, but 15 of the 20 non-action answers move.
+- **Decision:** Ship both parts and keep the gate as a safety choice. NOTES records the small margins (Q12 +0.0002) instead of claiming a robust fix.
+
+### 11. Verifying the regression test can fail
+- **Check:** With the action weight forced to 0, `test_action_term_finds_the_rising_frame` failed and the other four passed.
+- **Decision:** Kept the test. Lesson: I ran this check by editing the working tree, and that state was committed and pushed by mistake (`57d8626`), then reverted in `d0de3d2`.
+  From now on, mutation checks run on a temporary copy of the code.
+
