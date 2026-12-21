@@ -6,6 +6,23 @@ All notable changes per checkpoint. Each checkpoint is tagged (`cp1`, `cp2`, ...
 ### Added
 - `docs/`: code documentation generated with [CodeWiki](https://github.com/FSoft-AI4Code/CodeWiki) 2.0.0 (provider `claude-code`, model `claude-sonnet-5-5`) from commit `9261131`, then checked by hand against the source. `docs/overview.md` is the readable page; `docs/index.html` is CodeWiki's viewer for GitHub Pages. No code changes.
 
+## [cp3] — Checkpoint 3: rejecting requests with no matching evidence
+Frozen baseline: the cp2 code (`48f976e`) was run unchanged on the 20 requests before any change; results are in `results/cp2_baseline/`.
+### Added
+- NOT_FOUND output `{"id", "status": "NOT_FOUND"}` via the main-object test (`clipsearch/reject.py`, `OBJECT_TAU = 0.105`), on by default; `Searcher(reject_tau=None)` restores cp2 behaviour.
+- Calibration set kept apart from the evaluation requests: `experiments/calib_positives.json` (P01–P18) and `experiments/calib_negatives.json` (N01–N18), labelled in `experiments/dev_labels.json` (empty list = absent).
+- `experiments/rejection_signals.py` (candidate signals), `experiments/reject_eval.py` (calibration sweep and held-out evaluation), `experiments/compare_results.py` (per-request baseline vs cp3 table).
+- `tests/test_reject.py`; `scripts/check_answers.py` now requires NOT_FOUND items to be exactly `{id, status}`.
+- `results/cp2_baseline/`, `results/cp3/` (answers, contact sheet, ranked evidence, comparison, cost), `results/cp3_reject_eval.json` (first rule, held out) and `results/cp3_object_eval.json` (shipped rule, held out).
+- NOTES C3.1–C3.7.
+### Changed
+- `answers.json` and `contact_sheet.jpg`: 20 requests. Q14, Q18 and Q20 are rejected (correct); Q06, Q07 and Q08 are rejected (genuine matches lost); Q19 is rejected (it was a wrong moment before). Total correct 15/20, as for the baseline.
+- `Searcher.evidence()` and the rejection check in `Searcher.answer()`; version 0.3.0.
+### Rejected during this checkpoint
+- Weakest-word rule: 22/32 on calibration but 10/20 held out; kept in `clipsearch/reject.py` for the record, not used (NOTES C3.3–C3.4).
+### Not changed
+- CLI, index format, indexer and the FOUND output format.
+
 ## [cp2] — Checkpoint 2: four videos, 13 queries
 Frozen baseline: the cp1 code (`9261131`, tag `cp1`) was run unchanged on V1–V4 with Q01–Q13 before any code change; results are in `results/cp1_baseline/`.
 ### Added

@@ -67,3 +67,28 @@ Only real entries from this project are recorded here. Private chat transcripts 
 - **Decision:** Kept the test. Lesson: I ran this check by editing the working tree, and that state was committed and pushed by mistake (`57d8626`), then reverted in `d0de3d2`.
   From now on, mutation checks run on a temporary copy of the code.
 
+## Checkpoint 3
+
+### 12. Save the previous system's results first
+- **Instruction:** "Save your previous system's results before changing it" (brief).
+- **Check:** `git diff --quiet HEAD -- clipsearch main.py` passed against the cp2 code. Ran it on all 20 requests and saved the output to `results/cp2_baseline/`.
+  Then labelled Q14–Q20 from the footage. For the helmet, an HSV scan of every V4 sample found only a static door-frame strip.
+- **Decision:** Baseline 15/20, with 4 false matches. Scores of absent requests (0.125–0.154) overlap genuine ones (down to 0.115), so a score threshold cannot work.
+
+### 13. Calibration set kept apart from the evaluation requests
+- **Check:** The brief allows a small labelled calibration subset, evaluated separately.
+- **Decision:** All tuning on my own queries: D01–D10, P01–P18 and N01–N18, each checked on the baseline answer frames. Q01–Q20 were never used to pick a rule or a threshold.
+
+### 14. First rule failed on the held-out requests
+- **Check:** The weakest-word test scored 22/32 on calibration. Its threshold was written into NOTES first, then run once on Q01–Q20: 10/20, with 6 genuine matches lost.
+  Every lost one hinged on a small detail (shoe colour, a camouflage pattern, a 15 px hydrant).
+- **Decision:** Recorded it as a negative result and disabled it by default. Calibration had been unrepresentative, so I enlarged it with detail-rich queries and tested only the main object.
+
+### 15. Main-object rule, operating point chosen for zero genuine losses
+- **Check:** Calibration sweep: τ = 0.13 gives the best calibration score (30/46) but loses 5 genuine matches. τ = 0.105 gives 28/46 with 0 lost.
+- **Decision:** 0.105, because most requests are genuine and the brief penalises rejecting them. Held out: 15/20, rejecting 3 of 4 absent requests and losing 3 tiny objects. Shipped it with that trade-off stated.
+
+### 16. Verifying the agent's own test can fail, safely this time
+- **Check:** Copied `clipsearch/` and `tests/` to a temporary folder, disabled the rejection branch there, and ran `tests/test_reject.py`: `test_absent_object_is_not_found_with_exact_format` failed.
+- **Decision:** Kept the test. The working tree was never modified, which fixes the cp2 lesson (entry 11).
+

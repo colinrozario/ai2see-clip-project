@@ -472,3 +472,48 @@ Run once on Q01–Q20 (`experiments/reject_eval.py --set eval`, saved to `result
 The finest stored view is a 540 px tile resized to 256 px, so a 15 px object becomes about 7 px. The phrase alone scores as low as truly absent objects.
 On the evaluation set, genuine small objects (0.069–0.0996) and absent objects (0.045–0.109) overlap, so no threshold separates them.
 Calibration had no genuine object that small; its smallest, the drink cans at 0.109, sat just above the threshold. The calibration set under-represented tiny objects.
+
+## C3.7 Shipped cp3 system: summary
+
+**Rejection rule, briefly.**
+1. Extract the request's main object: its first noun phrase, or what a generic person wears, carries or rides.
+2. Score that short phrase alone against the views of the frame retrieval would return.
+3. Below 0.105, answer `{"id", "status": "NOT_FOUND"}`; otherwise keep the cp2 FOUND answer unchanged.
+
+**How it was selected.**
+- On my own calibration set of 46 queries (28 with evidence, 18 absent or wrong-detail), never on Q01–Q20.
+- Six signals were compared, and the phrase score at the returned frame separated best.
+- The threshold is the midpoint of the calibration gap, chosen so that no genuine match is lost.
+- The first design (weakest-word test) was evaluated on the held-out set, failed (10/20), and was replaced. That run and its analysis are kept (C3.3–C3.4).
+
+**Baseline vs cp3 on all 20 requests** (`results/cp3/comparison.md`):
+- correct: 15 → 15;
+- false matches: 4 → 1. Q14, Q18 and Q20 were rejected; Q16, the yellow school bus, still matches the white coach;
+- genuine matches lost: 3 (Q06, Q07, Q08), all very small objects;
+- Q19 (wrong moment before) becomes NOT_FOUND, which is still incorrect.
+
+**Calibration vs held-out.**
+- Calibration (the set the threshold was tuned on): 23 → 28 of 46, with 0 genuine matches lost.
+- Held-out: 15 → 15 of 20, with 3 genuine matches lost.
+
+The gap comes from object size: the held-out requests include smaller genuine objects than any in the calibration set (C3.6).
+
+**Visible evidence check.** Every FOUND answer in `results/cp3/contact_sheet.jpg` was checked on the original frames; they are the cp2 answers, verified in C2.3 and C3.1.
+For the three genuine requests that were lost, the object *is* visible at the baseline frame, so these are true losses, not label errors:
+- the camouflage backpack on the bench (V1 @ 31);
+- the red hydrant at the grass edge (V2 @ 48);
+- the silver dispensers on the table (V3 @ 47).
+
+For the three rejected absent requests, the whole video was checked (C3.1): there is no bicycle in V3, no helmet in V4 (confirmed by the colour scan), and no bicycle in V1.
+
+**Cost** (`results/cp3/cost.json`; same process, interleaved, 5 repeats × 20 requests, RTX 2050):
+- warm latency, median: 18.5 → 33.9 ms per request, for one extra short text encoding;
+- index: unchanged, with no re-indexing;
+- memory: unchanged apart from one phrase vector.
+
+**Test.** `tests/test_reject.py` covers:
+- main-object extraction, including the generic-person and body-part cases;
+- the exact NOT_FOUND format;
+- FOUND being preserved when there is no main object, or when rejection is disabled.
+
+Checked on a temporary copy of the code: with the rejection branch disabled, `test_absent_object_is_not_found_with_exact_format` fails.
