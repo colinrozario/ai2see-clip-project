@@ -1,5 +1,5 @@
 {
- "_note": "DEVELOPMENT LABELS for offline verification/ablation ONLY. Written by hand from looking at the clips. Never read by main.py or the clipsearch package. Each entry lists acceptable [video_id, start_s, end_s] windows.",
+ "_note": "DEVELOPMENT LABELS for offline verification/ablation ONLY. Written by hand from looking at the clips. Never read by main.py or the clipsearch package. Each entry lists acceptable [video_id, start_s, end_s] windows. Q06-Q13 windows were labelled after the frozen cp1 baseline run (results/cp1_baseline/), from full-resolution crops of the footage.",
  "Q01": [
   [
    "V1",
@@ -108,6 +108,72 @@
    "V2",
    53,
    60
+  ]
+ ],
+ "Q06": [
+  [
+   "V1",
+   0,
+   60
+  ]
+ ],
+ "Q07": [
+  [
+   "V2",
+   0,
+   13
+  ],
+  [
+   "V2",
+   21,
+   60
+  ]
+ ],
+ "Q08": [
+  [
+   "V3",
+   0,
+   60
+  ]
+ ],
+ "Q09": [
+  [
+   "V4",
+   0,
+   60
+  ]
+ ],
+ "Q10": [
+  [
+   "V3",
+   0,
+   13
+  ]
+ ],
+ "Q11": [
+  [
+   "V4",
+   26,
+   35.5
+  ]
+ ],
+ "Q12": [
+  [
+   "V3",
+   43,
+   46
+  ],
+  [
+   "V3",
+   51,
+   54.5
+  ]
+ ],
+ "Q13": [
+  [
+   "V4",
+   9.5,
+   10.5
   ]
  ]
 }
