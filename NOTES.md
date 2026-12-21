@@ -530,7 +530,7 @@ Q21–Q24 were then labelled from the original footage, at 0.5–1 s steps with 
 | Q | Request (short) | Labelled window | Evidence | Frozen cp3 | Correct? |
 |---|---|---|---|---|---|
 | Q21 | pedestrian in dark clothes, left of the red SUV on the same driveway | V2 46–60 | From 46 s the pedestrian is at the SUV's left edge and walks left along the driveway until the end (the same person as Q05) | NOT_FOUND | ✗ wrongly rejected: main object read as "dark clothes" |
-| Q22 | bus crossing in front of the orange lift, before the cyclist appears | V2 18–21.5 | The coach covers the lift from 18 to 21.5 s; the cyclist first appears at about 29 s | V2 @ 19.5 | ✓ |
+| Q22 | bus crossing in front of the orange lift, before the cyclist appears | V2 18–21.5 | The coach covers the lift from 18 to 21.5 s; the cyclist first appears at 32.5 s (checked at 0.5 s steps in C4.2) | V2 @ 19.5 | ✓ |
 | Q23 | after bending over a black bag, the customer upright with the bag on the shoulder at the snack table | V4 37–60 | Bends over the bag 26–35.5 s, lifts it at 36.5 s, then stands at the table with it on her shoulder until the end. A strict reading of "upright **again**" would be 37–40 s | V4 @ 49.0 | ✓ (with the lenient window; the parser ignored the leading "After …" clause) |
 | Q24 | dark-clothed person walking left across the gym toward the drinks table, after someone in light blue has arrived there | V3 45–55.5 | The light-blue person reaches the drinks table at about 43 s; the dark-clothed man walks left from the right side and arrives at about 56 s | V4 @ 59.0 | ✗ wrong video: the reference phrase was garbled ("the someone in light blue has arrived there") and anchored in V4 |
 
@@ -540,3 +540,33 @@ Parser findings from the frozen run, all generic and fixable without per-query r
 - A leading "After/Before X, Y" clause is not recognised (Q23). As a result the cp3 main-object chunker returns "After", and the action gate fires on the reference clause's "bending".
 - The state tail "has arrived (there)" is not stripped, and "the" is wrongly prefixed to "someone" (Q24).
 - Clothing ("dark clothes") is taken as the main object of a generic person (Q21). C3.4 already showed that clothing colour is a detail the views cannot resolve.
+
+## C4.2 Event-order and parser fixes
+
+All three fixes are generic rules about phrasing; none mentions an object, video or time from the task.
+
+1. **Leading relation clause.** "After/Before X, Y" at the start of a sentence is now parsed like "Y after/before X". A reference that starts with a gerund ("bending down over a black bag") becomes an event of a person ("a person bending down over a black bag"). Before this, the cp3 chunker took "After" as the main object, and the action gate fired on the *reference's* verb.
+2. **Reference clean-up.** Perfect-tense state tails ("has arrived (there)", "has appeared", "has entered") are stripped, and arrival still anchors on the episode start. Pronoun-like subjects ("someone", "somebody") no longer get "the" prefixed.
+3. **Clothing is a detail.** For a generic person, clothing ("dark clothes", "a red coat", "dark-clothed") is no longer the main object that the rejection test checks. Clothing colour cannot be resolved in the views (C3.4), so it must not decide NOT_FOUND. Accessories that can really be absent (helmets, bags, umbrellas) remain testable.
+
+**Validation set.** Before evaluating the fixes, I wrote six event-order queries of my own (E01–E06, `experiments/event_queries.json`) and labelled them from the footage. I did not tune anything on them afterwards.
+
+| Set | frozen cp3 | after the fixes |
+|---|---|---|
+| 24 public requests | 17/24 | **19/24** (Q21 and Q24 fixed; Q23 stays correct, 49 → 52 s; nothing lost) |
+| Calibration D/P/N (46) | 28/46 | 28/46 (unchanged: the rejection threshold and its calibration behaviour are untouched) |
+| Own event queries E01–E06 | n/a | 3/6 |
+
+The three E misses show the limits of the episode logic, which uses only per-frame image–text scores:
+- **E01** "cyclist … after the bus has left": V2 @ 32. The bus constraint is right (after 23 s), but the cyclist first appears at 32.5 s, so the answer is half a second early. The 1 s smoothing pulls the peak towards the entry.
+- **E04** "someone in light blue at the drinks table before the person in dark clothes arrives there": the generic reference "person in dark clothes" passes the presence test in V1, V2 and V4, where people in dark clothes do appear, but fails it in V3, where the figure is small. So the right video is excluded.
+- **E06** "Before getting up from her chair, the woman … seated": the reference episode for "getting up" covers the whole seated period (0–9 s), because a seated and a rising person score alike. "Before" therefore leaves nothing in V4.
+
+These are recorded as known limitations; they are not tuned away.
+
+Tests (`tests/test_temporal.py`, `tests/test_reject.py`) cover:
+- the leading clause, the perfect-tense tail and arrival anchor, "someone" without "the", a leading comma clause with no relation;
+- clothing versus accessories.
+
+Run on a temporary copy with the cp3 `temporal.py`/`reject.py`, the 4 new tests fail and the other 18 pass. Full suite: 22 passed.
+Answers: `results/cp4_parser/answers.json`.
