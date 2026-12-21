@@ -145,3 +145,52 @@ in the middle distance, not at its closest point (about 15–16 s, when it is cu
 - An unseen query file ("a school bus in a parking lot", "Find a TV screen on a wall.", "Show the parking lot before the bus arrives.")
   returned plausible frames. The before-query landed at 12.5 s, just before the bus enters at about 13.5 s.
 - `scripts/check_answers.py` passes, and `pytest` passes 7/7.
+
+---
+
+# Checkpoint 2: four videos, 13 queries
+
+## C2.1 Frozen baseline (run before any code change)
+
+The cp1 code (tag `cp1`, `9261131`) was run unchanged on V1–V4 with all 13 queries. Results are in `results/cp1_baseline/`:
+`answers.json`, `contact_sheet.jpg`, and `ranked.json` (top-5 distinct moments per query, gap 2 s).
+Index: 480 frames, 8.14 MB, 48.1 s total; warm query latency median 45 ms.
+
+Windows for Q06–Q13 were labelled *after* that run, from full-resolution crops of the footage (`experiments/dev_labels.json`; never read by `main.py`).
+
+| Q | Baseline answer | Labelled window | Result | Rank of first correct frame |
+|---|---|---|---|---|
+| Q01–Q05 | unchanged from cp1 | as cp1 | 5/5 hit | 1 |
+| Q06 camouflage backpack on black bench | V1 @ 31.0 | V1 all | hit | 1 |
+| Q07 red fire hydrant on grass | V2 @ 48.0 | V2 0–13, 21–60 (bus occludes) | hit | 1 |
+| Q08 silver drink dispensers by bleachers | V3 @ 47.0 | V3 all | hit | 1 |
+| Q09 orange snack packets near lockers | V4 @ 51.0 | V4 all | hit | 1 |
+| Q10 red top, left of the whole chair block | V3 @ 8.5 | V3 0–13 | hit | 1 |
+| Q11 black jacket, green shoes, bun, bending over bag | V4 @ 33.0 | V4 26–35.5 | hit | 1 |
+| Q12 light blue, reaching toward the drinks | V3 @ 47.5 | V3 43–46, 51–54.5 | **miss** (stands at table, not reaching) | 6 |
+| Q13 blue shirt getting up from chair behind snack table | V4 @ 9.0 | V4 9.5–10.5 | **miss** (still seated) | 5 |
+
+Baseline total: 11/13. Both misses are *momentary actions*. The right person and place are found, but at the wrong instant.
+
+## C2.2 Investigated miss: Q13 "getting up from the chair"
+
+**Footage (full-resolution crops of V4 at 0.5 s steps).** The woman in the blue shirt sits behind the snack table from 0 to about 9 s. She starts to rise at 9.0–9.5 s and is standing at 10.0–10.5 s. The transition lasts about 1 s, which is only 2–3 samples at 2 fps.
+
+**Why the baseline returns 9.0 s (still seated):**
+1. *The encoder sees the state, not the transition.* Raw Q13 scores in V4 sit on a plateau of 0.150–0.156 for every seated frame from 0 to 8.5 s.
+   They peak at 0.161 for both 9.0 s (seated, leaning) and 9.5 s (rising), then drop to 0.146 once she stands.
+   "Getting up" adds almost nothing beyond "person in blue at the chair behind the table".
+2. *Temporal smoothing tips the near-tie the wrong way.* The final score averages each frame with its ±0.5 s neighbours.
+   9.5 s is next to the low standing frame at 10.0 s, while 9.0 s is next to the seated plateau, so smoothing ranks 9.0 s first (0.1600 vs 0.1584).
+   **Counterfactual check:** with smoothing off, the top frame becomes V4 @ 9.5 s (0.1608 vs 0.1607), which is correct, but only by 0.0001.
+   Smoothing favours long static plateaus, and that is the opposite of what an action query needs.
+3. *A signal the baseline ignores.* The view that best matches the query (tile `s2_11`, the woman's chair) has **zero** embedding change from 6.5 to 8.5 s (view reuse: nothing moved),
+   and 0.016–0.021 change per step from 9.0 to 10.5 s. The transition stands out clearly in how much that view changes, but not in how well it matches the text.
+
+**Prediction for the planned change:** an *action-aware change term*. For queries with an action or transition verb (getting up, reaching, bending, picking up, ...), add a bonus proportional to
+how much the best-matching view's embedding changes between consecutive samples, and do not let smoothing average across the change.
+- Q13 should move from 9.0 s into 9.5–10.5 s by a clear margin (not 0.0001).
+- Q12 should move from 47.5 s towards an arm-moving moment (44–45 s or 53–54 s). This is less certain, because the person also moves while standing at the table.
+- Static queries (Q01–Q04, Q06–Q09) contain no action verb, so they should be unchanged.
+- Q05 (walking) and Q11 (bending) are action queries and could shift, but their current windows are long, so they should stay correct.
+- Cost: computed from the stored embeddings at search time, with no re-indexing and no extra memory beyond one [N, V] array.
