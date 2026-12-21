@@ -614,3 +614,50 @@ Answers: `results/cp4_parser/answers.json`.
   - one call per event-order reference.
 - So latency steps with the number of calls: 1 call ≈ 17 ms; 2 calls ≈ 34 ms (most requests); 3 calls ≈ 51 ms (Q05, Q22, Q23, which are the p95).
 - Scanning 480 × 11 views is under 2 ms.
+
+## C4.4 One bottleneck, one measured improvement: one text-encoder call per request
+
+**Bottleneck** (C4.3): text encoding is about 94 % of warm latency. Each request made 1–3 separate encoder calls:
+- the main text;
+- the main-object phrase used for rejection;
+- one call per event-order reference.
+
+**Change**
+- `Encoder.encode_queries()` encodes all of a request's texts, each with the same 4 prompt templates, in a single forward pass.
+- `Searcher.answer()` lists those texts from the parse alone, encodes them once, and uses the result for that request only.
+- Nothing is cached across requests: the per-request dictionary is cleared in a `finally` block. A test checks this.
+- `Searcher(batch_text=False)` restores the cp3 path, and `benchmark.py --no-batch-text` uses it for the A/B runs.
+
+**Same conditions as the baseline:**
+- device: RTX 2050;
+- queries: the 24 public requests (same SHA-256);
+- inputs: the same four MP4s;
+- resolution policy: unchanged (2 fps, 11 views, 960×540 decode);
+- procedure: the same `scripts/benchmark.py` settings (3 index runs, 3 cold runs, 1 warm-up + 5 timed passes).
+
+| Metric | Baseline | Final | Change |
+|---|---|---|---|
+| Indexed frames | 480 | 480 | — |
+| Index build, process wall time (median of 3) | 47.7 s | 44.9 s | run-to-run noise: indexing code unchanged, embeddings SHA-256 identical |
+| On-disk size | 8.14 MB | 8.14 MB | — |
+| Cold start to first answer (median of 3) | 17.0 s | 17.3 s | noise: dominated by imports 5.4 s and model load 10.6 s |
+| Warm latency, **median** | **33.4 ms** | **20.5 ms** | **−39 %** |
+| Warm latency, **p95** | **52.5 ms** | **29.5 ms** | **−44 %** |
+| Warm max | 55.3 ms | 32.4 ms | |
+| Text-encoder calls (24 requests) | 45 | 24 | one per request |
+| GPU memory peak | 1,450 MB | 1,461 MB | +11 MB (larger text batch) |
+
+- The biggest gains are on the requests that made 3 calls: Q05 52.9 → 29.6 ms, Q22 51.2 → 29.4, Q23 50.8 → 29.0. A 1-call request such as Q04 is unchanged (17.3 → 17.2).
+- The saving is smaller than my estimate of about 17 ms. A batched call is not free: 8 prompts take about 20 ms and 12 prompts about 29 ms, against about 16 ms for 4. So the encoder is only partly launch-bound on this GPU.
+- **Control:** `baseline_rerun.json` re-ran the old path (`--no-batch-text`) on the final code in the same session and gave 33.4 / 52.7 ms. The gain is therefore not GPU clock or thermal drift.
+
+**Trade-off in evidence quality**
+- Batching changes the fp16 arithmetic slightly: query embeddings differ by at most 1.6 × 10⁻⁴ (on unit vectors), and reported scores by at most 1 × 10⁻⁴ at 4 decimals.
+- All 76 queries I have (24 public, D01–D10, P01–P18, N01–N18, E01–E06) give the same status, video and timestamp on both paths.
+- So the improvement costs no evidence quality on any query I have. It is a pure latency gain at +11 MB of GPU memory.
+
+**Not chosen:**
+- Decode threading: PyAV already decodes with `thread_type="AUTO"`, and decoding is 7 s of the 45 s build.
+- Cold-start model loading (10.6 s): this would need a text-only model load or a serialized model, so a larger change with more risk.
+
+Both are recorded as the next steps.
