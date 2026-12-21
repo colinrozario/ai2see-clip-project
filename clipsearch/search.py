@@ -83,8 +83,10 @@ ACTION_LAG_S = 0.5    # one sample at 2 fps (consecutive frames)
 
 class Searcher:
     def __init__(self, index: Index, device="auto", agg="mean_full_max", smooth_s=1.0, resid=0.0, temporal=True,
-                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=OBJECT_TAU):
+                 action_weight=ACTION_WEIGHT, action_lag_s=ACTION_LAG_S, reject_tau=OBJECT_TAU, batch_text=True):
         self.index = index
+        self.batch_text = batch_text  # cp4: one text-encoder call per request (False == cp3 behaviour)
+        self._batch: dict[str, np.ndarray] | None = None  # this request's text embeddings; cleared after it
         self.reject_tau = reject_tau  # None disables NOT_FOUND (== cp2 behaviour)
         self.action_weight = action_weight  # 0 disables the action-aware term (== cp1 behaviour)
         self.action_lag = max(1, int(round(action_lag_s * index.fps)))
@@ -95,8 +97,23 @@ class Searcher:
         self.agg = agg
         self.window = max(1, int(round(smooth_s * index.fps)) | 1)  # odd window in frames
 
+    def _encode(self, text: str) -> np.ndarray:
+        q = self._batch.get(text) if self._batch else None
+        return q if q is not None else self.enc.encode_query(text)
+
+    def _texts_for(self, text: str) -> list[str]:
+        """Every text a request will encode, known from parsing alone (no scores needed)."""
+        tq = parse(text) if self.temporal else parse("")
+        main_text = tq.main if tq.relation else text
+        out = [clean_query(main_text)] + ([clean_query(e) for e in tq.entities] if tq.relation else [])
+        if self.reject_tau is not None:
+            phrase = main_object(clean_query(main_text))
+            if phrase is not None:
+                out.append(phrase)
+        return list(dict.fromkeys(out))
+
     def view_sims(self, text: str) -> np.ndarray:
-        q = self.enc.encode_query(clean_query(text))
+        q = self._encode(clean_query(text))
         sims = self.index.emb @ q  # [N, V]
         if self.resid:
             sims = sims + self.resid * (self.index.resid @ q)
@@ -136,9 +153,19 @@ class Searcher:
         phrase = main_object(clean_query(tq.main if tq.relation else text))
         if phrase is None:
             return float("inf"), None
-        return object_evidence(self.index.emb[i], phrase, self.enc.encode_query), phrase
+        return object_evidence(self.index.emb[i], phrase, self._encode), phrase
 
     def answer(self, qid: str, text: str) -> dict:
+        if not self.batch_text:
+            return self._answer(qid, text)
+        texts = self._texts_for(text)
+        self._batch = dict(zip(texts, self.enc.encode_queries(texts)))
+        try:
+            return self._answer(qid, text)
+        finally:
+            self._batch = None  # per request only: nothing is cached across requests
+
+    def _answer(self, qid: str, text: str) -> dict:
         rank, debug = self.ranked(text)
         i = int(np.argmax(rank))
         self.last_debug = debug

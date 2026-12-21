@@ -61,7 +61,7 @@ def file_sha(path: Path) -> str:
 
 
 # ---------------------------------------------------------------- child: cold start
-def cold_child(index_dir: str, queries: str, device: str) -> None:
+def cold_child(index_dir: str, queries: str, device: str, batch: str = "1") -> None:
     t0 = time.perf_counter()
     import torch  # noqa: F401
     sys.path.insert(0, str(ROOT))
@@ -70,6 +70,7 @@ def cold_child(index_dir: str, queries: str, device: str) -> None:
     ix = Index(index_dir)
     t_index = time.perf_counter()
     s = Searcher(ix, device=device)
+    s.batch_text = batch == "1"
     sync = torch.cuda.synchronize if s.enc.device.startswith("cuda") else (lambda: None)
     sync()
     t_model = time.perf_counter()
@@ -106,11 +107,11 @@ def run_index(videos: str, runs: int, device: str, scratch: Path) -> dict:
             "index_dir": str(scratch / "index_run0")}
 
 
-def run_cold(index_dir: str, queries: str, runs: int, device: str) -> dict:
+def run_cold(index_dir: str, queries: str, runs: int, device: str, batch: bool = True) -> dict:
     out = []
     for _ in range(runs):
         t = time.perf_counter()
-        p = subprocess.run([PY, __file__, "--_cold", index_dir, queries, device], cwd=ROOT, check=True,
+        p = subprocess.run([PY, __file__, "--_cold", index_dir, queries, device, "1" if batch else "0"], cwd=ROOT, check=True,
                            capture_output=True, text=True, env={**os.environ, "PYTHONWARNINGS": "ignore"})
         wall = time.perf_counter() - t
         r = json.loads(p.stdout.strip().splitlines()[-1])
@@ -119,13 +120,14 @@ def run_cold(index_dir: str, queries: str, runs: int, device: str) -> dict:
     return {"runs": out, "median_s": {k: round(float(np.median([o[k] for o in out])), 3) for k in out[0]}}
 
 
-def run_warm(index_dir: str, queries: str, passes: int, device: str) -> dict:
+def run_warm(index_dir: str, queries: str, passes: int, device: str, batch: bool = True) -> dict:
     import numpy as np
     import torch
     sys.path.insert(0, str(ROOT))
     from clipsearch.search import Index, Searcher, load_queries
     ix = Index(index_dir)
     s = Searcher(ix, device=device)
+    s.batch_text = batch
     cuda = s.enc.device.startswith("cuda")
     sync = torch.cuda.synchronize if cuda else (lambda: None)
     qs = load_queries(queries)
@@ -172,7 +174,7 @@ def run_warm(index_dir: str, queries: str, passes: int, device: str) -> dict:
 
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "--_cold":
-        cold_child(*sys.argv[2:5])
+        cold_child(*sys.argv[2:6])
         return 0
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--videos", default="videos")
@@ -182,6 +184,8 @@ def main() -> int:
     ap.add_argument("--index-runs", type=int, default=3)
     ap.add_argument("--cold-runs", type=int, default=3)
     ap.add_argument("--passes", type=int, default=5)
+    ap.add_argument("--no-batch-text", action="store_true", help="cp3 text encoding (one call per text) for A/B")
+    ap.add_argument("--skip-index", default=None, help="reuse this index dir instead of building (search-only A/B)")
     ap.add_argument("--scratch", default=None, help="folder for the benchmark's own index builds (default: temp)")
     a = ap.parse_args()
     if a.passes < 3:
@@ -193,13 +197,18 @@ def main() -> int:
     import torch
     dev = ("cuda" if torch.cuda.is_available() else "cpu") if a.device == "auto" else a.device
     print(f"[bench] {a.label}: indexing x{a.index_runs} ...", flush=True)
-    idx = run_index(a.videos, a.index_runs, dev, scratch)
+    if a.skip_index:
+        m = json.loads((Path(a.skip_index) / "manifest.json").read_text(encoding="utf-8"))
+        idx = {"skipped": True, "index_dir": a.skip_index, "frames": m["n_frames"], "median_s": {"wall_s": None},
+               "bytes_on_disk": sum(p.stat().st_size for p in Path(a.skip_index).iterdir() if p.is_file())}
+    else:
+        idx = run_index(a.videos, a.index_runs, dev, scratch)
     print(f"[bench] index median wall {idx['median_s']['wall_s']} s; cold start x{a.cold_runs} ...", flush=True)
-    cold = run_cold(idx["index_dir"], a.queries, a.cold_runs, dev)
+    cold = run_cold(idx["index_dir"], a.queries, a.cold_runs, dev, not a.no_batch_text)
     print(f"[bench] cold median {cold['median_s']['process_wall_s']} s; warm {a.passes} passes ...", flush=True)
-    warm = run_warm(idx["index_dir"], a.queries, a.passes, dev)
+    warm = run_warm(idx["index_dir"], a.queries, a.passes, dev, not a.no_batch_text)
     res = {
-        "label": a.label,
+        "label": a.label, "batch_text": not a.no_batch_text,
         "commit": sh(["git", "rev-parse", "HEAD"]), "dirty_files": sh(["git", "status", "--short", "--", "clipsearch", "main.py"]),
         "device": dev, "gpu": torch.cuda.get_device_name(0) if dev.startswith("cuda") else None,
         "env": {"python": platform.python_version(), "torch": torch.__version__, "platform": platform.platform(),

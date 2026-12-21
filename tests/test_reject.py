@@ -45,7 +45,11 @@ def _searcher(tau):
                             video_ids=np.array(["V2", "V2"]), segments={"V2": (0, 2)})
     s = Searcher.__new__(Searcher)
     s.index, s.temporal, s.reject_tau = index, True, tau
-    s.enc = SimpleNamespace(encode_query=_encode)
+    s.batch_text, s._batch = True, None
+    calls = []  # one entry per text-encoder call
+    s.enc = SimpleNamespace(encode_query=lambda t: (calls.append([t]), _encode(t))[1],
+                            encode_queries=lambda ts: (calls.append(list(ts)), np.stack([_encode(t) for t in ts]))[1])
+    s.calls = calls
     s.ranked = lambda text: (np.array([0.2, 0.1]), [])
     return s
 
@@ -79,3 +83,15 @@ def test_clothing_is_a_detail_not_a_rejectable_object():
     # accessories that can genuinely be absent remain testable objects
     assert main_object("Find a person wearing a bright yellow helmet") == "bright yellow helmet"
     assert main_object("Find a man carrying a green umbrella") == "green umbrella"
+
+
+def test_batched_text_encoding_one_call_same_answer():
+    # cp4 (NOTES C4.4): all of a request's texts go through the encoder in ONE call, nothing is
+    # cached across requests, and answers equal the one-call-per-text path
+    q = "Find a red bicycle parked beside the pink bench."
+    for tau in (OBJECT_TAU, None):
+        s = _searcher(tau)
+        batched = s.answer("demo", q)
+        assert len(s.calls) == 1 and s._batch is None
+        s.batch_text = False
+        assert s.answer("demo", q) == batched

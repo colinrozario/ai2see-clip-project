@@ -87,3 +87,13 @@ class Encoder:
         """Prompt-ensembled query embedding (mean of normalized template embeddings)."""
         e = self.encode_texts([t.format(text) for t in templates]).mean(0)
         return e / np.linalg.norm(e)
+
+    def encode_queries(self, texts: list[str], templates=TEMPLATES) -> np.ndarray:
+        """encode_query for several texts in ONE text-encoder call (cp4, NOTES C4.4).
+
+        A call costs about the same for 4 or 16 prompts on a small GPU (launch-bound), so a
+        request's main text, rejection phrase and event references are encoded together.
+        """
+        k = len(templates)
+        e = self.encode_texts([t.format(x) for x in texts for t in templates]).reshape(len(texts), k, -1).mean(1)
+        return e / np.linalg.norm(e, axis=1, keepdims=True)
