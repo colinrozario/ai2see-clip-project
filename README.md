@@ -3,12 +3,11 @@
 Index a folder of silent videos once. Then answer natural-language questions with the single
 strongest frame: `video_id` + `time_s` (seconds from the start of that MP4).
 
-**Checkpoint 3 result (current):** 4 videos and 20 requests, some of which describe things that are not in the footage.
-A **NOT_FOUND** rule (Method step 8) rejects 3 of the 4 absent requests (cyclist in the gym, yellow motorcycle helmet,
-red bicycle). It also rejects 3 genuine requests for very small objects, so the total stays at 15/20, the same as the
-frozen cp2 system. Rule, selection on a separate calibration set, and the honest held-out comparison:
-[`results/cp3/comparison.md`](results/cp3/comparison.md) and [`NOTES.md`](NOTES.md) C3.1–C3.7.
-Earlier checkpoints are reproducible from tags `cp1` and `cp2`.
+**Checkpoint 4 result (current):** 4 videos and 24 public requests, including event-order requests ("…before the cyclist appears",
+"After bending down over a black bag, …"). **19/24** correct against my footage labels, up from 17/24 for the frozen cp3 system;
+all four new requests are right. Repeated search is **39 % faster** (warm median 33.4 → 20.5 ms, p95 52.5 → 29.5 ms on an RTX 2050), with identical answers.
+The two-page report, with measurements, failure analyses and the suggestion I changed, is [`REPORT.md`](REPORT.md).
+Earlier checkpoints are reproducible from tags `cp1`, `cp2` and `cp3`.
 Generated code documentation (architecture, index format, scoring, temporal parser) is in [`docs/overview.md`](docs/overview.md).
 
 ![contact sheet](contact_sheet.jpg)
@@ -79,8 +78,29 @@ are not directly comparable. Typical matches with SigLIP2 score about 0.15–0.2
    person, what they wear, carry, ride or hold, e.g. "bright yellow motorcycle helmet". The phrase alone is then scored against the views of the frame that would be
    returned. Below 0.105 the answer is `{"id", "status": "NOT_FOUND"}`. Requests without a main object ("someone reaching…") are never
    rejected. The threshold was chosen on 46 of my own calibration queries, never on the evaluation requests (NOTES C3.5, `clipsearch/reject.py`).
+   Clothing ("dark clothes") counts as a detail, never as the object to reject on (cp4). An empty request returns NOT_FOUND.
+9. **Event order (cp4):** a leading clause ("After bending down over a black bag, show …") is parsed like a trailing one. A reference event
+   written as a gerund is scored as "a person bending down …", and "has arrived there" anchors on the start of the reference episode (NOTES C4.2).
+10. **One text-encoder call per request (cp4):** the main text, the rejection phrase and any event references are encoded together
+    in one batch, used for that request only. This is the cp4 measured improvement (NOTES C4.4, `REPORT.md` §3).
 
 ## Results and measurements
+
+### Checkpoint 4 (24 requests, event order, repeated search)
+
+| | Frozen cp3 system | cp4 (current) |
+|---|---|---|
+| Answers | [`results/cp3_frozen_on_cp4/answers.json`](results/cp3_frozen_on_cp4/answers.json) | [`answers.json`](answers.json) = [`results/cp4/answers.json`](results/cp4/answers.json) |
+| Correct (my labels) | 17/24 | 19/24 (Q21–Q24 all correct) |
+| Indexed frames / index size | 480 / 8.14 MB | 480 / 8.14 MB |
+| Index build (fresh process, median of 3) | 47.7 s | 44.9 s (same indexing code) |
+| Cold start to first answer (median of 3) | 17.0 s | 17.3 s |
+| Warm latency per request, median / p95 | 33.4 / 52.5 ms | **20.5 / 29.5 ms** |
+
+Measured with `scripts/benchmark.py` on the same device, the same requests, inputs and resolution: 1 untimed warm-up pass, then 5 timed passes,
+each request timed on its own after `torch.cuda.synchronize()`. There is no query or answer cache. Raw data is in [`results/cp4_bench/`](results/cp4_bench/).
+The latency that `main.py search` prints is a single pass with a minimal warm-up, so it reads higher than these figures.
+Per-request table: [`results/cp4/comparison.md`](results/cp4/comparison.md).
 
 ### Checkpoint 3 (20 requests, NOT_FOUND)
 
@@ -144,7 +164,9 @@ Details, ablations and the failure analyses are in NOTES (cp1: §3–§7; cp2: C
 ```bash
 python scripts/check_answers.py --queries queries.json --answers answers.json --index index   # format contract
 python scripts/contact_sheet.py --answers answers.json --queries queries.json --videos videos --out contact_sheet.jpg
-python -m pytest -q tests                                                                     # parser, cp2 Q13 and cp3 rejection tests
+python -m pytest -q tests                                                                     # parser, cp2 Q13, cp3 rejection, cp4 batching tests
+python scripts/benchmark.py --label final                                                     # cp4 index / cold / warm measurements
+python scripts/benchmark.py --label baseline_rerun --no-batch-text                            # same, cp3 text-encoding path (A/B)
 python experiments/reject_eval.py index --set calib --sweep                                   # cp3 calibration + threshold sweep
 python experiments/reject_eval.py index --set eval                                            # cp3 held-out evaluation
 python experiments/compare_results.py results/cp2_baseline/answers.json answers.json         # per-request comparison
@@ -155,7 +177,7 @@ python scripts/ranked_evidence.py --index index --queries queries.json --out ran
 python scripts/compare_evidence.py --index index --queries queries.json --videos videos --ids Q11,Q12,Q13 --out cmp.jpg
 ```
 
-`experiments/dev_labels.json` holds hand-made time windows for the 20 task queries, the 10 dev queries and the cp3 calibration queries (P01–P18 present, N01–N18 absent; an empty list means "should be NOT_FOUND"). Q06–Q13 and Q14–Q20 were labelled after the frozen baseline runs. **It is used only
+`experiments/dev_labels.json` holds hand-made time windows for the 24 task queries, the 10 dev queries, the cp3 calibration queries (P01–P18 present, N01–N18 absent; an empty list means "should be NOT_FOUND") and my cp4 event-order queries E01–E06. Q06–Q13, Q14–Q20 and Q21–Q24 were labelled after the frozen baseline runs. **It is used only
 by `experiments/dev_eval.py` for experiments and is never read by `main.py` or `clipsearch/`.**
 
 ## Repository layout
@@ -171,10 +193,11 @@ by `experiments/dev_eval.py` for experiments and is never read by `main.py` or `
 | `clipsearch/temporal.py` | Before/after query parsing and masking |
 | `clipsearch/action.py` | cp2: momentary-action detection and change bonus |
 | `clipsearch/reject.py` | cp3: NOT_FOUND main-object test (and the rejected weakest-word rule, kept for the record) |
-| `scripts/` | Contact sheet, answer-format checker, ranked-evidence dump, before/after evidence comparison |
-| `results/` | `cp1_baseline/`, `cp2/`, `cp2_baseline/` (frozen cp2 code on the 20 cp3 requests) and `cp3/` result sets; `cp3_*_eval.json` held-out runs of both rejection rules |
+| `scripts/` | Contact sheet, answer-format checker, ranked-evidence dump, before/after evidence comparison, cp4 benchmark |
+| `results/` | `cp1_baseline/`, `cp2/`, `cp2_baseline/` (frozen cp2 code on the 20 cp3 requests) and `cp3/` result sets; `cp3_*_eval.json` held-out runs of both rejection rules; `cp3_frozen_on_cp4/`, `cp4_parser/`, `cp4/` and `cp4_bench/` (measurements) |
 | `experiments/` | Dev queries, dev labels, ablation runners and cost measurement (experiments only) |
 | `tests/` | Unit tests, including the cp2 Q13 regression test (`test_action.py`) and cp3 rejection tests (`test_reject.py`) |
+| `REPORT.md` | cp4 report (≤ 2 pages): measurements, improvement, failure analyses, suggestion decision |
 | `NOTES.md` | Experiments, measurements, failure analysis |
 | `docs/` | Code documentation generated with CodeWiki and checked by hand (`overview.md`; `index.html` viewer) |
 | `AGENT_LOG.md` | Coding-agent log: instruction → check → decision |
