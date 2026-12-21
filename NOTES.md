@@ -570,3 +570,47 @@ Tests (`tests/test_temporal.py`, `tests/test_reject.py`) cover:
 
 Run on a temporary copy with the cp3 `temporal.py`/`reject.py`, the 4 new tests fail and the other 18 pass. Full suite: 22 passed.
 Answers: `results/cp4_parser/answers.json`.
+
+## C4.3 Measurement harness and baseline
+
+`scripts/benchmark.py --label baseline` → `results/cp4_bench/baseline.json`.
+
+**Setup**
+- Code: the cp4 parser code; the only change is GPU-synchronized stage timers added to the indexer.
+- Hardware: RTX 2050 4 GB (CUDA), Windows 11, Python 3.13, torch 2.11.
+- Queries: all 24 public requests (`queries.json`; SHA-256 recorded).
+- Videos and resolution: V1–V4; 2 fps; 11 views per frame; decoded at 960×540 for 256 px views.
+
+**How each number is taken**
+- **Index:** `main.py index` in a fresh process, 3 runs, median reported.
+- **Cold start:** a fresh process per run, 3 runs. Covers imports, index load, model load and the first answer.
+- **Warm:**
+  - one process; one untimed warm-up pass, then 5 timed passes × 24 requests = 120 timings;
+  - each request is timed on its own, with `torch.cuda.synchronize()` before every clock read;
+  - every timing includes text encoding (feature extraction), scoring, the event-order constraint and the rejection check.
+
+**Caching**
+- The model weights come from the local Hugging Face disk cache.
+- The OS file cache is not flushed between runs.
+- The system has no query-embedding or answer cache, so every timed request re-encodes its text.
+- Answers were identical in every pass, and identical to `results/cp4_parser/answers.json`.
+
+| Metric | Baseline |
+|---|---|
+| Indexed frames | 480, 5,280 views; 2,419 encoded, the rest reused as unchanged |
+| Index build, process wall time (median of 3) | 47.7 s (45.0–54.2) |
+| … model load / decode / view preprocessing / embedding | 12.7 / 7.2 / 3.6 / 16.4 s (rest: interpreter, imports, writing) |
+| On-disk size | 8.14 MB; the embeddings are bit-identical across all 3 builds and to `index/` |
+| Cold start to first answer (median of 3) | 17.0 s: imports 5.4, model load 10.6, index load 0.03, first query 0.27 |
+| Warm latency per request, median / p95 | **33.4 / 52.5 ms** (120 timings; min 16.8, max 55.3) |
+| … of which text encoding, median | **31.6 ms (≈ 94 %)** |
+| GPU memory peak (warm) | 1,450 MB |
+
+**Profile of the warm search**
+- Each call to the text encoder costs about 15–17 ms, whatever the number of prompts in it, because the GPU sits mostly idle between small kernels.
+- A request makes 1 to 3 separate calls:
+  - the main text (4 prompt templates);
+  - the main-object phrase, for rejection;
+  - one call per event-order reference.
+- So latency steps with the number of calls: 1 call ≈ 17 ms; 2 calls ≈ 34 ms (most requests); 3 calls ≈ 51 ms (Q05, Q22, Q23, which are the p95).
+- Scanning 480 × 11 views is under 2 ms.
