@@ -330,3 +330,46 @@ The baseline answers FOUND for all 12. Their scores, 0.080–0.175, overlap the 
 - N08 "red jacket" returns the black-jacket person bending over the bag.
 
 This overlap is what the rejection rule has to handle.
+
+## C3.3 Rejection rule and how it was selected (calibration set only)
+
+**Calibration set (final).** 32 queries, all written by me and labelled from the footage; none of Q01–Q20 is used.
+- With evidence (20): D01–D10, plus P01–P10 (`experiments/calib_positives.json`: static objects and people, checked on the footage).
+  15 of these 20 are located correctly by retrieval. The other 5 are retrieval misses (D03, D04, D09, D10, P07), which are wrong whether or not they are rejected.
+- Absent or wrong detail (12): N01–N12.
+
+**Candidate signals measured** (`experiments/rejection_signals.py`). On calibration, "AUC" is how well a signal ranks the 15 correctly located genuine queries above the 12 absent ones (1.0 = perfect):
+
+| Signal | Separation (AUC) | Why it fails / works |
+|---|---|---|
+| final score (`top`) | overlaps | Absent requests score 0.080–0.175 (N04 0.175, N06 0.171), genuine ones from 0.136. A near-match still matches the scene. |
+| SigLIP sigmoid probability of the best view | overlaps | Above 0.9 for 9 of the 12 absent requests: the scene and most of the words do match. |
+| z-score of the top frame within the collection | overlaps | Absent 1.5–2.4, genuine 1.4–3.9. |
+| colour swap (rank of the named colour among 12) | partial | Catches every wrong-colour negative, but also rejects genuine small objects: P01 red beanie ranks 7th, P10 white car 7th, P03 brown suitcase 5th. |
+| **weakest-word test, at the frame's best view** | **0.82** | **Chosen.** |
+| weakest word on the aggregated frame score / full view only / best of top-5 frames | 0.82 / 0.71 / 0.63 | No better; the best-view form has the cleanest gap. |
+| weakest word normalised by text shift, or relative to the collection | 0.57–0.64 | Worse. Static objects get no credit relative to a collection in which they are always present. |
+
+**The rule** (`clipsearch/reject.py`):
+1. Take the frame retrieval would return, and its view that best matches the request.
+2. For every content word *w*, compute `delta(w) = cos(view, request) − cos(view, request without w)`.
+   If the frame shows *w*, deleting it makes the fit worse (delta ≥ 0). If the frame fits better *without* *w*, it does not show *w*.
+3. Return **NOT_FOUND if min_w delta(w) < −0.012**, otherwise the usual FOUND answer.
+   For before/after requests, only the main clause is tested.
+
+The rule is generic: no word lists of objects, and no per-query tuning. The stop-word list holds only function words.
+
+**Threshold.** Sweep on calibration:
+
+| τ | −0.030 | −0.020 | −0.016 | −0.013 | **−0.012** | −0.011 | −0.010 | −0.006 | 0 |
+|---|---|---|---|---|---|---|---|---|---|
+| correct / 32 | 16 | 17 | 20 | 21 | **22** | 21 | 19 | 19 | 17 |
+| absent requests rejected / 12 | 1 | 3 | 6 | 7 | **8** | 8 | 8 | 10 | 12 |
+| genuine matches lost / 15 | 0 | 1 | 1 | 1 | **1** | 2 | 4 | 6 | 10 |
+
+−0.012 is the midpoint of the gap between the lowest kept genuine query (P04, −0.0114) and the highest rejected absent one (N12, −0.0127). It is the best point on the sweep.
+- **Calibration result:** 22/32 correct (baseline 15/32): 8 of 12 false matches rejected, and 1 of 15 genuine matches lost.
+  The lost one is P10 "a white car parked next to the grass": its best view fits better without "white", even though white cars are present.
+- **Still accepted:** N03 basketball, N05 motorcycle (returns the cyclist), N06 ladder, N10 green bench. Each of these requests describes a scene that is otherwise present, so no single word is clearly contradicted.
+
+**The threshold was fixed at −0.012 before the 20 evaluation queries were scored.**
