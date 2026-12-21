@@ -55,7 +55,7 @@ Only real entries from this project are recorded here. Private chat transcripts 
 - **Decision:** Write the explanation and a prediction in NOTES C2.2 first. Then build one change: a change bonus from the query's own view, with no smoothing, for action queries only.
 
 ### 9. Agent false positive caught by listing the gated queries
-- **Check:** After the change I printed which of the 23 queries the action regex flags. The agent's verb list contained `lift\w*`, which also matches the noun in dev query D06, "an orange boom lift".
+- **Check:** After the change I printed which of the 23 queries the action regex flags. The agent's verb list contained `lift\w*`, which also matches the noun in dev query D05, "an orange boom lift".
 - **Decision:** Restricted it to the verb forms (`lift(s|ing|ed)`) and added the noun case to `tests/test_action.py`. Only Q11, Q12 and Q13 are flagged now.
 
 ### 10. Is each part of the change needed?

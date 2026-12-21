@@ -201,7 +201,7 @@ how much the best-matching view's embedding changes between consecutive samples,
 - A query is an *action query* if it contains a momentary-action verb phrase (getting up, reaching, bending, picking up, ...).
   Continuous locomotion such as walking is excluded on purpose. Of the 23 evaluation queries, only Q11, Q12 and Q13 are flagged.
   Deviation from the C2.2 prediction: walking was excluded while building the change, so Q05 is not an action query.
-  A walk lasts the whole episode, so a change bonus would only pull the answer toward any other motion. The verb list also matches only the verb forms of "lift" (lifting, lifts, lifted), so the noun in "boom lift" (D06) is not flagged.
+  A walk lasts the whole episode, so a change bonus would only pull the answer toward any other motion. The verb list also matches only the verb forms of "lift" (lifting, lifts, lifted), so the noun in "boom lift" (D05) is not flagged.
 - For action queries, each frame's score is `raw + w · std(raw) · motion / p95(motion)`, computed within each video.
   `motion` is `1 − cos` between the query's best-matching view and the same view one sample (0.5 s) earlier, so it is computed from the stored embeddings.
   The usual 1-s smoothing is skipped for these queries. Defaults: `w = 1.0`, lag 0.5 s.
