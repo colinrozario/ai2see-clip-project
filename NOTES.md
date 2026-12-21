@@ -517,3 +517,26 @@ For the three rejected absent requests, the whole video was checked (C3.1): ther
 - FOUND being preserved when there is no main object, or when rejection is disabled.
 
 Checked on a temporary copy of the code: with the rejection branch disabled, `test_absent_object_is_not_found_with_exact_format` fails.
+
+---
+
+# Checkpoint 4: final requests, repeated search
+
+## C4.1 Frozen cp3 system on all 24 requests, and labels for Q21–Q24
+
+The cp3 code (tag `cp3`, `e8fc51e`, unchanged) was run on all 24 public requests before any change: `results/cp3_frozen_on_cp4/answers.json`.
+Q21–Q24 were then labelled from the original footage, at 0.5–1 s steps with full-resolution crops:
+
+| Q | Request (short) | Labelled window | Evidence | Frozen cp3 | Correct? |
+|---|---|---|---|---|---|
+| Q21 | pedestrian in dark clothes, left of the red SUV on the same driveway | V2 46–60 | From 46 s the pedestrian is at the SUV's left edge and walks left along the driveway until the end (the same person as Q05) | NOT_FOUND | ✗ wrongly rejected: main object read as "dark clothes" |
+| Q22 | bus crossing in front of the orange lift, before the cyclist appears | V2 18–21.5 | The coach covers the lift from 18 to 21.5 s; the cyclist first appears at about 29 s | V2 @ 19.5 | ✓ |
+| Q23 | after bending over a black bag, the customer upright with the bag on the shoulder at the snack table | V4 37–60 | Bends over the bag 26–35.5 s, lifts it at 36.5 s, then stands at the table with it on her shoulder until the end. A strict reading of "upright **again**" would be 37–40 s | V4 @ 49.0 | ✓ (with the lenient window; the parser ignored the leading "After …" clause) |
+| Q24 | dark-clothed person walking left across the gym toward the drinks table, after someone in light blue has arrived there | V3 45–55.5 | The light-blue person reaches the drinks table at about 43 s; the dark-clothed man walks left from the right side and arrives at about 56 s | V4 @ 59.0 | ✗ wrong video: the reference phrase was garbled ("the someone in light blue has arrived there") and anchored in V4 |
+
+**Frozen cp3 on all 24: 17/24 correct.** That is the 15/20 from cp3, plus Q22 and Q23.
+
+Parser findings from the frozen run, all generic and fixable without per-query rules:
+- A leading "After/Before X, Y" clause is not recognised (Q23). As a result the cp3 main-object chunker returns "After", and the action gate fires on the reference clause's "bending".
+- The state tail "has arrived (there)" is not stripped, and "the" is wrongly prefixed to "someone" (Q24).
+- Clothing ("dark clothes") is taken as the main object of a generic person (Q21). C3.4 already showed that clothing colour is a detail the views cannot resolve.
