@@ -451,3 +451,24 @@ Calibration result: 28/46 correct (baseline 23/46): 5 of 18 false matches reject
 - Absent things done by a generic person are not caught either (N03, N13).
 
 **τ = 0.105 was fixed before the 20 evaluation queries were scored with this rule.** The evaluation queries were seen once before, in C3.4, which is why C3.5 is reported as a second, post-hoc design.
+
+## C3.6 Held-out result of the main-object rule
+
+Run once on Q01–Q20 (`experiments/reject_eval.py --set eval`, saved to `results/cp3_object_eval.json`):
+
+| | correct / 20 | false matches rejected / 4 | genuine matches lost / 15 | other |
+|---|---|---|---|---|
+| cp2 baseline (no rejection) | 15 | 0 | 0 | Q19 answered at the wrong moment |
+| weakest-word rule (C3.3) | 10 | 1 | 6 | |
+| **main-object rule (C3.5)** | **15** | **3** (Q14 cyclist 0.091, Q18 helmet 0.045, Q20 red bicycle 0.086) | **3** (Q06 camouflage backpack 0.0996, Q07 small red fire hydrant 0.085, Q08 silver drink dispensers 0.069) | Q19 rejected (0.096); it was a wrong-moment answer either way, so the count does not change |
+
+**Not caught:** Q16 "bright yellow school bus" (0.109). The white coach is a bus, so the phrase still fits. This is the known near-match blind spot written down in C3.5 before evaluation.
+
+**Genuine matches lost, and why.** All three are small objects inside a busy view:
+- the hydrant is about 15 px wide in a 1080p frame;
+- the dispensers sit on a table far from the camera;
+- the backpack sits on a bench among people.
+
+The finest stored view is a 540 px tile resized to 256 px, so a 15 px object becomes about 7 px. The phrase alone scores as low as truly absent objects.
+On the evaluation set, genuine small objects (0.069–0.0996) and absent objects (0.045–0.109) overlap, so no threshold separates them.
+Calibration had no genuine object that small; its smallest, the drink cans at 0.109, sat just above the threshold. The calibration set under-represented tiny objects.
