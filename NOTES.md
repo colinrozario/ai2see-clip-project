@@ -194,3 +194,84 @@ how much the best-matching view's embedding changes between consecutive samples,
 - Static queries (Q01–Q04, Q06–Q09) contain no action verb, so they should be unchanged.
 - Q05 (walking) and Q11 (bending) are action queries and could shift, but their current windows are long, so they should stay correct.
 - Cost: computed from the stored embeddings at search time, with no re-indexing and no extra memory beyond one [N, V] array.
+
+## C2.3 Change and evaluation: action-aware re-scoring
+
+**What changed** (`clipsearch/action.py`; wired into `Searcher.ranked`; CLI, index format and outputs unchanged):
+- A query is an *action query* if it contains a momentary-action verb phrase (getting up, reaching, bending, picking up, ...).
+  Continuous locomotion such as walking is excluded on purpose. Of the 23 evaluation queries, only Q11, Q12 and Q13 are flagged.
+  Deviation from the C2.2 prediction: walking was excluded while building the change, so Q05 is not an action query.
+  A walk lasts the whole episode, so a change bonus would only pull the answer toward any other motion. The verb list also matches only the verb forms of "lift" (lifting, lifts, lifted), so the noun in "boom lift" (D06) is not flagged.
+- For action queries, each frame's score is `raw + w · std(raw) · motion / p95(motion)`, computed within each video.
+  `motion` is `1 − cos` between the query's best-matching view and the same view one sample (0.5 s) earlier, so it is computed from the stored embeddings.
+  The usual 1-s smoothing is skipped for these queries. Defaults: `w = 1.0`, lag 0.5 s.
+- Every other query goes through exactly the cp1 code path.
+
+**Results** (same 4-video index; `experiments/dev_eval.py`, `experiments/action_ablation.py`):
+
+| Variant | Hits (13 task + 10 dev) | Q11 | Q12 | Q13 |
+|---|---|---|---|---|
+| baseline (cp1) | 17/23 | ✓ 33.0 | ✗ 47.5 | ✗ 9.0 |
+| no smoothing only | 18/23 | ✓ 33.0 | ✗ 47.5 | ✓ 9.5 |
+| bonus, then smoothing | 17/23 | ✓ 27.5 | ✗ 47.5 | ✗ 9.0 |
+| **bonus, no smoothing (shipped)** | **19/23** | ✓ 27.5 | ✓ 53.5 | ✓ 9.5 |
+| control: motion of *any* view, not the query's view | 18/23 | ✓ 33.0 | ✗ 47.5 | ✓ 9.5 |
+| control: no action-verb gate (all queries) | 19/23 | ✓ 27.5 | ✓ 53.5 | ✓ 9.5 |
+
+- Both parts are needed: the bonus does nothing if smoothing averages it away, and dropping smoothing alone fixes only Q13.
+- The bonus has to be **query-specific**. Motion anywhere in the frame (the "any view" control) does not fix Q12, because other people walk across the gym.
+- **The gate is a safety choice, not a measured gain.** Without it, hits stay at 19/23, but 15 of the 20 non-action answers move to different frames.
+  Separation also drops on near-miss queries (Q08 +0.25→+0.05 sd, Q10 +0.13→+0.07, D07 +2.39→+1.02). With the gate, those answers stay exactly as they were.
+
+Sensitivity of the weight and lag:
+
+| lag \ w | 0.5 | 1.0 | 2.0 |
+|---|---|---|---|
+| 0.5 s | Q13 only | Q12 + Q13 | Q12 + Q13 |
+| 1.0 s | Q13 only | Q13 only | neither |
+| 2.0 s | Q13 only | Q13 only | not run |
+
+Q13 is fixed in 5 of the 6 settings run. Q12 needs the 0.5 s lag: the reach lasts about a second, so a longer look-back compares two moments that are both inside the movement.
+
+**The prediction checked against the result:**
+- Q13 moved into the window (9.5 s), as predicted.
+  However, the predicted "clear margin" did **not** happen overall: the runner-up is 9.0 s, the onset frame directly before the labelled window.
+  Measured against frames outside the event (best other: V4 @ 51.5), the margin is 0.0033, against −0.0017 before.
+- Q12 moved to 53.5 s, as predicted, though with less confidence.
+  More telling, 6 of its top 8 frames are now inside a labelled reaching window, against 1 of 8 before.
+  Its margin over the best wrong frame is still tiny (+0.0002, the old 47.5 s answer), so **Q12's fix is fragile**.
+- Q01–Q10 (non-action) are unchanged: identical scores and ranks for every top-5 frame (`results/cp2/evidence_comparison.json`).
+- Q11 changed from 33.0 to 27.5 s and is still correct; both frames show her bent over the bag.
+  Its margin fell slightly (+0.54 → +0.47 sd).
+- Each new answer was checked on full-resolution crops of the original footage:
+  - Q11 @ 27.5: bent over the bag.
+  - Q12 @ 53.5: arm extended over the drinks table. The old answer, 47.5, shows him standing with his hands at his body.
+  - Q13 @ 9.5: half-risen from the chair.
+
+**Same ranked evidence before and after:**
+- `results/cp2/evidence_comparison.jpg` shows the top 5 before and the top 5 after for Q11–Q13.
+  Each tile shows the query's best-matching view enlarged, the full frame, and both scores and ranks. Borders are green or red against the dev labels.
+- `results/cp2/evidence_comparison.json` scores the same frames under both configurations for all 13 queries.
+- Raw top-5 lists are in `results/cp1_baseline/ranked.json` and `results/cp2/ranked.json`.
+
+## C2.4 Regressions and cost
+
+**Regressions:**
+- None on Q01–Q05: the answers are identical to cp1 on the 2-video index and on the 4-video index.
+- Non-action queries take the unchanged code path, so they cannot regress by construction, and this was verified frame by frame.
+- The only answer that moved without being wrong before is Q11 (33.0 → 27.5 s). It is still inside the window, with a smaller margin.
+- CPU and CUDA produce the same 13 answers.
+
+**Cost** (`experiments/measure_cost.py`, same process, configurations interleaved, 5 repeats × 13 queries, RTX 2050):
+
+| | before | after |
+|---|---|---|
+| Indexing | 42.5 s for 4 videos (model load 11.2 s, embed 17.1 s); 2419 of 5280 views encoded | unchanged: the indexer was not modified |
+| Index size | 8.14 MB | unchanged |
+| Warm query latency, median, all queries | 22.7 ms | 22.4 ms |
+| Warm query latency, median, action queries | 23.3 ms | 22.9 ms |
+| Extra search memory | — | 3.8 KB per action query (two [N] float32 arrays) |
+| Peak process RSS | 2636 MB | 2636 MB (no measurable change) |
+| CPU warm latency, median | — | 395 ms |
+
+The latency difference is within measurement noise. The term costs one gather and one dot product over [N, D], which is negligible next to text encoding.
