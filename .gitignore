@@ -29,3 +29,7 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Assessment brief (kept local only)
+START_HERE.md
+.pytest_cache/
