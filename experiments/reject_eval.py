@@ -17,7 +17,7 @@ from rejection_signals import load  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("index")
-ap.add_argument("--set", choices=["calib", "eval"], default="calib")
+ap.add_argument("--set", choices=["calib", "eval", "events", "dev"], default="calib")
 ap.add_argument("--sweep", action="store_true")
 ap.add_argument("--out", default=None)
 a = ap.parse_args()

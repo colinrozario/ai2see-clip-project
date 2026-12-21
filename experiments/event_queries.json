@@ -1,0 +1,8 @@
+[
+ {"id": "E01", "text": "Show the cyclist riding past the red SUV after the bus has left."},
+ {"id": "E02", "text": "Before the bus arrives, show the empty driveway in front of the red SUV."},
+ {"id": "E03", "text": "After the cyclist has passed, show a pedestrian walking along the driveway."},
+ {"id": "E04", "text": "Show someone in light blue standing at the drinks table before the person in dark clothes arrives there."},
+ {"id": "E05", "text": "After the bus has crossed in front of the orange lift, show the red SUV with no vehicle in front of it."},
+ {"id": "E06", "text": "Before getting up from her chair, show the woman in the blue shirt seated behind the snack table."}
+]

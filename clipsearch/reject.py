@@ -73,6 +73,10 @@ CARRY = r"\b(?:wearing|carrying|holding|riding|pushing|pulling|with)\s+"
 QUANT = r"^(?:rows?|stacks?|piles?|groups?|pairs?|lines?|bunch|couple|set)\s+of\s+"
 ART = r"^(?:a|an|the|some|two|three|its|his|her|their)\s+"
 BODY = r"(?:\w+\s+)*(?:hands?|arms?|head|back|feet|foot|hair|face|legs?)"
+# clothing is a detail, not an object that can be absent: its colour/type is not resolvable in the
+# views (NOTES C3.4, C4.2); accessories such as helmets, hats and bags remain testable objects
+CLOTHING = (r"(?:\w+[\s-]+)*(?:clothes|clothing|clothed|outfit|jacket|coat|shirt|t-shirt|top|hoodie|sweater|sweatshirt|"
+            r"pants|trousers|jeans|shorts|skirt|dress|shoes|sneakers|boots|uniform|leggings|vest)")
 
 
 def _noun_phrase(s: str) -> str:
@@ -84,12 +88,12 @@ def _noun_phrase(s: str) -> str:
 def main_object(text: str) -> str | None:
     """Main object phrase of a request (lead-ins and temporal clauses already removed), or None."""
     h = _noun_phrase(text)
-    if not h or re.fullmatch(GENERIC, h.split()[-1], re.I):
+    if not h or any(re.fullmatch(GENERIC, w, re.I) for w in h.split()):
         # generic person as subject: test what they wear / carry / ride / push / hold, else nothing
         m = re.search(CARRY + r"(.*)", text, re.I)
         h = (_noun_phrase(m.group(1)) or None) if m else None
-    if h and re.fullmatch(BODY, h, re.I):
-        return None  # body parts ("his hands") are not objects that can be absent
+    if h and (re.fullmatch(BODY, h, re.I) or re.fullmatch(CLOTHING, h, re.I)):
+        return None  # body parts ("his hands") and clothing ("dark clothes") are details, not absent objects
     return h
 
 

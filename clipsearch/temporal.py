@@ -27,9 +27,11 @@ from dataclasses import dataclass, field
 import numpy as np
 
 REL = re.compile(r"^(?P<main>.+?)[\s,;]+(?P<rel>after|before|once|until|prior to|following)\s+(?P<ref>.+)$", re.I)
+# leading clause: "After bending down over a bag, show ..." / "Before the bus arrives, find ..."
+LEAD_REL = re.compile(r"^(?P<rel>after|before|once|until|prior to|following)\s+(?P<ref>[^,;]+?)\s*[,;]\s*(?P<main>.+)$", re.I)
 STATE_TAIL = re.compile(
-    r"\s+(?:(?:is|are|has|have|had|was|were)\s+(?:been\s+)?(?:gone|left|passed|departed|disappeared|out of (?:view|frame|sight)|"
-    r"no longer (?:visible|there|in view))|(?:leaves|leave|passes|pass|disappears?|arrives?|appears?|enters?|exits?|drives? (?:off|away)))"
+    r"\s+(?:(?:is|are|has|have|had|was|were)\s+(?:been\s+)?(?:gone|left|passed|departed|disappeared|arrived|appeared|entered|come|shown up|"
+    r"out of (?:view|frame|sight)|no longer (?:visible|there|in view))|(?:leaves|leave|passes|pass|disappears?|arrives?|appears?|enters?|exits?|drives? (?:off|away)))"
     r"\b.*$", re.I)
 SPLIT = re.compile(r"\s*(?:,|\band\b|&|\bas well as\b)\s*", re.I)
 
@@ -47,9 +49,20 @@ class TemporalQuery:
     anchor: str = "end"                  # which edge of the reference episode: "start" | "end"
 
 
+NO_ARTICLE = re.compile(r"^(?:a|an|the|some|any|this|that|someone|somebody|anyone|everyone|he|she|they|it|"
+                        r"his|her|their|its|\w+ing)\b", re.I)
+
+
+def _entity(e: str) -> str:
+    """Normalise one reference entity into a phrase that can be scored against frames."""
+    if re.match(r"^\w+ing\b", e, re.I):
+        return f"a person {e}"           # gerund event of the subject: "bending over a bag"
+    return e if NO_ARTICLE.match(e) else f"the {e}"   # "bus" -> "the bus"; "someone in blue" stays
+
+
 def parse(text: str) -> TemporalQuery:
     t = text.strip().rstrip(".?!")
-    m = REL.match(t)
+    m = LEAD_REL.match(t) or REL.match(t)
     if not m:
         return TemporalQuery(main=text)
     rel = m.group("rel").lower()
@@ -66,7 +79,7 @@ def parse(text: str) -> TemporalQuery:
         anchor = "end" if leaving else "start"
     ents = [e.strip() for e in SPLIT.split(ref) if e and e.strip()]
     # "the bus and bicycle" -> share the determiner: ["the bus", "the bicycle"]
-    ents = [e if re.match(r"^(a|an|the|some|any|this|that)\b", e, re.I) else f"the {e}" for e in ents]
+    ents = [_entity(e) for e in ents]
     if not ents:
         return TemporalQuery(main=text)
     return TemporalQuery(main=m.group("main"), relation=relation, entities=ents, anchor=anchor)

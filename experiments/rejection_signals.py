@@ -28,6 +28,10 @@ def load(set_):
     q = lambda p: json.loads((ROOT / p).read_text(encoding="utf-8-sig"))
     if set_ == "calib":
         return q("experiments/dev_queries.json") + q("experiments/calib_positives.json") + q("experiments/calib_negatives.json")
+    if set_ == "events":
+        return q("experiments/event_queries.json")
+    if set_ == "dev":
+        return q("experiments/dev_queries.json")
     return q("queries.json")
 
 
@@ -55,7 +59,7 @@ def colour_swaps(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("index")
-    ap.add_argument("--set", choices=["calib", "eval"], default="calib")
+    ap.add_argument("--set", choices=["calib", "eval", "events", "dev"], default="calib")
     ap.add_argument("--json", default=None)
     a = ap.parse_args()
     labels = json.loads((ROOT / "experiments/dev_labels.json").read_text())
