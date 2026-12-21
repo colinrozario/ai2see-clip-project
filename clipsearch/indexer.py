@@ -25,7 +25,7 @@ from .views import min_view_px, view_boxes
 
 DEFAULT_FPS = 2.0
 DEFAULT_VIEWS = "s2"
-DEFAULT_REUSE_THR = 0.0  # set after the reuse ablation
+DEFAULT_REUSE_THR = 0.1  # ablation in NOTES: ~50% of views reused, same dev results
 BATCH_VIEWS = 64
 
 

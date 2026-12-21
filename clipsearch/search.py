@@ -128,6 +128,7 @@ def run_search(args) -> int:
     index = Index(args.index)
     searcher = Searcher(index, device=args.device)
     t_load = time.perf_counter() - t0
+    searcher.enc.encode_query("warm-up")  # CUDA kernels / tokenizer warm-up, excluded from latency
     queries = load_queries(args.queries)
     answers, lat = [], []
     for q in queries:
@@ -142,7 +143,8 @@ def run_search(args) -> int:
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(answers, indent=2), encoding="utf-8")
     print(f"[search] {len(answers)} answers -> {args.out} | load {t_load:.2f}s | "
-          f"query latency median {1000 * np.median(lat):.1f} ms (first {1000 * lat[0]:.1f} ms)")
+          f"warm query latency median {1000 * np.median(lat):.1f} ms, max {1000 * max(lat):.1f} ms "
+          f"(device {searcher.enc.device})")
     for a in answers:
         print(f"  {a['id']}: {a['status']} {a.get('video_id')} @ {a.get('time_s')}s score={a.get('score')}")
     return 0
