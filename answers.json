@@ -4,7 +4,7 @@
     "status": "FOUND",
     "video_id": "V1",
     "time_s": 45.5,
-    "score": 0.1981
+    "score": 0.198
   },
   {
     "id": "Q02",
@@ -24,14 +24,14 @@
     "id": "Q04",
     "status": "FOUND",
     "video_id": "V1",
-    "time_s": 28.0,
-    "score": 0.1696
+    "time_s": 35.0,
+    "score": 0.1682
   },
   {
     "id": "Q05",
     "status": "FOUND",
     "video_id": "V2",
     "time_s": 51.5,
-    "score": 0.1577
+    "score": 0.1575
   }
 ]

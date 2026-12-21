@@ -24,7 +24,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu  
 pip install -r requirements.txt
 ```
 
-The first run downloads the model weights from the Hugging Face Hub (about 0.4 GB) into the
+The first run downloads the model weights from the Hugging Face Hub (about 1.5 GB) into the
 standard HF cache. No credentials are needed.
 
 ## Usage (from the repository root)
@@ -44,7 +44,7 @@ python main.py search --index index --queries queries.json --out answers.json
 ```
 
 - `--device auto|cuda|cpu` (default `auto`: CUDA when available).
-- Experiment flags (defaults are the submitted configuration): `index --model --pretrained --fps --views`.
+- Experiment flags (defaults are the submitted configuration): `index --model --pretrained --fps --views --reuse-thr`.
 
 ### Score
 
@@ -60,6 +60,7 @@ are not directly comparable. Typical matches with SigLIP2 score about 0.15–0.2
 2. **Multi-view crops:** each frame becomes 11 square views (the letterboxed full frame + 2 large + 8 small overlapping tiles), so
    small objects such as a cyclist or a distant pedestrian stay visible to a 256 px encoder, and nothing at the edges of a 16:9 frame is cropped away.
 3. **Encoder:** OpenCLIP `ViT-B-16-SigLIP2-256` / `webli`, fp16 on GPU. The index stores L2-normalised fp16 embeddings.
+   Because the cameras are fixed, a view whose pixels have not changed since it was last encoded reuses that embedding (about 50 % of views skipped).
 4. **Query:** imperative lead-ins ("Find", "Show") are removed, then 4 generic prompt templates are averaged.
 5. **Before/after:** "X after Y is gone" / "X before Y arrives" is split. Y's peak episode in each video is located, and X is
    searched only on the correct side of it (details in NOTES §4).
@@ -67,7 +68,24 @@ are not directly comparable. Typical matches with SigLIP2 score about 0.15–0.2
 
 ## Results and measurements
 
-_Final numbers for the submitted configuration; see NOTES §7._
+| Query | Answer | Evidence at that frame |
+|---|---|---|
+| Q01 indoor waiting area with rows of benches | V1 @ 45.5 s | Waiting room, rows of black benches |
+| Q02 large white bus through the parking lot | V2 @ 19.0 s | Coach bus crossing the lot |
+| Q03 someone riding a bicycle between parked cars | V2 @ 34.0 s | Cyclist between the parked cars |
+| Q04 person seated on a pink or red bench near a window | V1 @ 35.0 s | Person seated on the pink bench by the windows |
+| Q05 pedestrian walking left after the bus and bicycle are gone | V2 @ 51.5 s | Lone pedestrian; bus and cyclist have left |
+
+| Measurement | Value |
+|---|---|
+| Model / weights | OpenCLIP `ViT-B-16-SigLIP2-256` / `webli` |
+| Device | CUDA, RTX 2050 4 GB, fp16 (CPU fallback verified) |
+| Frames | 3,600 decoded, 240 sampled, 2,640 views (1,332 encoded, rest reused) |
+| Index size | 4.07 MB |
+| Indexing time | 27.3 s for 2 min of video (incl. 10.7 s model load) |
+| Warm query latency | median about 55 ms (CUDA), about 250 ms (CPU) |
+
+Details, ablations and the failure analysis are in NOTES §3–§7.
 
 ## Verification
 
@@ -78,7 +96,7 @@ python -m pytest -q tests                                                       
 python dev/dev_eval.py index                                                                  # dev-set ablation
 ```
 
-`dev/dev_labels.json` holds hand-made time windows for the 5 task queries and 9 extra dev queries. **It is used only
+`dev/dev_labels.json` holds hand-made time windows for the 5 task queries and 10 extra dev queries. **It is used only
 by `dev/dev_eval.py` for experiments and is never read by `main.py` or `clipsearch/`.**
 
 ## Repository layout
@@ -104,7 +122,7 @@ by `dev/dev_eval.py` for experiments and is never read by `main.py` or `clipsear
 - **Footage:** MEVA, Kitware Inc. / IARPA, CC BY 4.0. See `CREDIT.txt`. The MP4s are **not** in this repository.
 - **OpenCLIP** (`open_clip_torch`, MIT): model loading, tokenizers, pretrained weights.
 - **SigLIP 2** weights (`timm/ViT-B-16-SigLIP2-256`, Google, Apache-2.0) via the Hugging Face Hub.
-  The models compared in NOTES are OpenAI/LAION CLIP ViT-B-32 (laion2b) and Meta PE-Core-B-16.
+  Also compared (NOTES §3): LAION CLIP ViT-B-32 (laion2b), Apple DFN ViT-B-16, Meta PE-Core-B-16, SigLIP2 ViT-L-16.
 - **PyAV** (FFmpeg bindings) for decoding, **OpenCV** for the contact sheet, **NumPy**, **PyTorch**.
 - The prompt-ensembling idea comes from Radford et al., *Learning Transferable Visual Models From Natural Language Supervision* (2021).
 - Code written with the Claude Code agent (see `AGENT_LOG.md`). No third-party code was copied verbatim.

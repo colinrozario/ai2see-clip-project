@@ -33,3 +33,10 @@ Only real entries from this project are recorded here. Private chat transcripts 
 - **Check:** A parser unit check printed `entities=['the bus', 'the bicycle are gone']`. The state suffix had not been stripped.
   `cat -A` showed the agent's patch script had written a literal backspace character (`\b` inside a non-raw string) into the regex.
 - **Decision:** Replaced the control characters, scanned all source files for `\x08`, and added unit tests (`tests/test_temporal.py`) that fail on that regression.
+
+### 6. Choosing the final model when the dev set ties
+- **Instruction:** "We need to pick the final model, and build it so the assignment score is maximised."
+- **Check:** All 5 models tied at 11/15 hits. A per-query separation table showed SigLIP2 B/16 ahead on small or far objects (Q05, D07, D10) and B/32 ahead on large vehicles.
+  A z-scored ensemble of the two gave the identical 11/15.
+- **Decision:** SigLIP2 B/16, because unseen MEVA cameras are mostly wide shots with small people. No ensemble, because it doubled the cost for no gain.
+  For efficiency I added and verified view-embedding reuse (half the encoder work; cosine 0.996 to full computation; same dev results).

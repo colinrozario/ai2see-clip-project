@@ -40,24 +40,50 @@ Each embedding agrees with the full-resolution one at cosine 0.994 on average (m
 Frame score = `0.5·cos(full view) + 0.5·max over all views`. Pure `max` lets one tile win on a fragment and is noisier.
 Pure `full` loses small objects. The mixed score had the best dev-set separation.
 
-### Experiment table (dev set: 5 task queries + 9 extra dev queries with hand-labelled windows)
+### Experiment table
 
-`hits` = top-1 inside a labelled window. `sep` = mean over queries of (best in-window score − best out-of-window score) / std. Higher is better.
-All runs: 2 fps, smoothing 1 s, temporal parser on. Embedding time is on the RTX 2050, 240 frames × 11 views.
+Dev set: the 5 task queries plus 10 extra dev queries with hand-labelled windows (`dev/`).
+`hits` counts queries whose top-1 frame falls inside a labelled window.
+`sep` is the mean over queries of (best in-window score − best out-of-window score) / std; higher is better.
+Unless stated otherwise: 2 fps, 1 s smoothing, temporal parser on, `mean_full_max` aggregation. Embedding time is for 240 frames × 11 views on the RTX 2050.
 
-| Model (OpenCLIP) | Weights | agg=full | agg=max | agg=mean_full_max | embed time |
+| Model (OpenCLIP) | Weights | hits /15 | sep | median per-query sep | embed time |
 |---|---|---|---|---|---|
-| ViT-B-32 | laion2b_s34b_b79k | 11/14 | 11/14 | 11/14 | 4.6 s |
-| PE-Core-B-16 | meta | 11/14 | 11/14 | 11/14 | 18.2 s |
-| **ViT-B-16-SigLIP2-256** | **webli** | 11/14 (sep +0.77) | 11/14 | **11/14 (sep +0.87)** | 17.9 s |
-| ViT-L-16-SigLIP2-256 | webli | _pending_ | | | |
+| ViT-B-32 | laion2b_s34b_b79k | 11 | +1.11¹ | +1.21 | 4.6 s |
+| ViT-B-16 | dfn2b | 11 | +0.83 | +0.89 | n/a² |
+| PE-Core-B-16 | meta | 11 | +0.82¹ | +0.86 | 18.2 s |
+| **ViT-B-16-SigLIP2-256** | **webli** | **11** | +0.84 | +1.09 | 17.9 s (9.4 s with view reuse) |
+| ViT-L-16-SigLIP2-256 | webli | 11 | +1.07¹ | n/a | 665 s² (does not fit the 4 GB GPU well) |
 
-The same 3 dev queries fail for every model: D03, D04 and D09, fine-grained descriptions of one moving person in a
-crowded room ("a woman in pink striped leggings walking"). These need person-level, motion-aware evidence. That is a known
-limitation, see §6.
+¹ measured on the first 14 queries (before D10 was added). ² measured while another job was using the GPU.
 
-**Tried and rejected:** a "background-residual" score that adds `cos(q, e − mean_video(e))` to emphasise what moves in a fixed-camera view.
-Over weights 0.25–1.0 it never added a hit, and at weight 1.0 it lost Q02. It is kept behind a flag (`resid`, default 0) as a recorded negative result.
+**Every model ties on hits.** The same queries fail everywhere: D03, D04 and D09 (one specific person in a crowded room) and D10 ("a bus far away in the background").
+The 15-query dev set cannot separate the models, so the choice rests on the per-query evidence plus prior knowledge:
+
+- SigLIP2 B/16 wins clearly on the queries about **small or far objects and people in open scenes**: Q05 (+2.43 vs +1.21 for B/32), D07 lone pedestrian (+2.18 vs +0.64), D10 far bus (−0.68 vs −2.01).
+  MEVA-style unseen cameras are mostly wide outdoor views with small people, which is the case that matters for the hidden test.
+- ViT-B-32 does better on large, obvious vehicles (D01 bus, D02 cyclist) and is 4× faster to embed. It remains available via `--model ViT-B-32 --pretrained laion2b_s34b_b79k`.
+- Published zero-shot results also favour SigLIP2 B/16 (ImageNet zero-shot top-1 more than 10 points higher than B/32 laion2b), and its 16 px patches suit small objects better than 32 px patches.
+- ViT-L/16 SigLIP2 does not fit the 4 GB GPU well (embedding was about 37× slower) and added no hits. Rejected on efficiency.
+
+**Decision:** `ViT-B-16-SigLIP2-256` / `webli`, 11 views, `mean_full_max`, 2 fps.
+
+### Other ablations (SigLIP2 B/16 unless noted)
+
+| Change | Result | Decision |
+|---|---|---|
+| Views: full only / full + 2 large squares / all 11 | 11 / 11 / 11 hits; sep +0.77 / +0.82 / +0.87 | Keep 11 views: best separation, insurance for small objects |
+| Aggregation: full / max / mean_full_max | Ties on hits with the parser on. `max` is less stable across models (L/16: 9/15), and without the parser `max` loses Q05 | `mean_full_max` |
+| Sampling: 2 / 1 / 0.5 fps (every k-th indexed frame) | 11 / 11 / 10 hits (0.5 fps loses Q02's bus window) | 2 fps |
+| Decode at 960×540 instead of 1080p | Per-view cosine to full-res 0.994 mean, identical results | Kept (about 25 % faster) |
+| **View reuse** for unchanged views (threshold 0.05 / 0.1 / 0.2) | Encodes 60 % / 50 % / 40 % of views; cosine to no-reuse 0.997 / 0.996 / 0.994; same 11 hits | Kept, at 0.1 |
+| Background-residual score (weights 0.25–1.0) | No gain; at 1.0 loses Q02 | Rejected (flag kept, default off) |
+| Score ensemble SigLIP2 + B/32 (z-scored, B/32 weight 0.25 / 0.5) | 11/15, identical hits | Rejected: double the cost, no gain |
+
+**View reuse** works because these are fixed cameras. Each view keeps the 16×16 thumbnail of the version that was last *encoded*. A new frame's view is re-encoded only
+if some thumbnail block changed by more than 0.1 (normalised units). Otherwise it reuses the stored embedding. Comparing against the last encoded version,
+not the previous frame, means slow drift still accumulates and triggers a re-encode. Embedding work halves (1332 of 2640 views encoded). Measured cost:
+the worst-affected view (V2 at 13.5 s, as the bus starts entering a tile) has cosine 0.949 to its recomputed embedding, and it is re-encoded one sample (0.5 s) later.
 
 ## 4. Before/after questions (Q05)
 
@@ -99,6 +125,23 @@ in the middle distance, not at its closest point (about 15–16 s, when it is cu
 - `status` is always `FOUND`. There is no abstention yet, because raw cosine scores are not calibrated across queries.
 - The temporal parser covers before/after/until/once with common arrive/leave phrasings. Other temporal language is searched as plain text.
 
-## 7. Measurements (requirement 4)
+## 7. Measurements (requirement 4), submitted configuration
 
-_Filled from `index/manifest.json` and the search log of the final configuration. See the README "Results" table._
+| Item | Value |
+|---|---|
+| Model / weights | OpenCLIP `ViT-B-16-SigLIP2-256`, pretrained `webli` (HF Hub `timm/ViT-B-16-SigLIP2-256`), open_clip_torch 4.3.0 |
+| Device | CUDA, NVIDIA GeForce RTX 2050 (4 GB), fp16 autocast. CPU fallback verified (see below) |
+| Frames processed | 3,600 decoded (2 × 1,800); **240 sampled** (2 × 120 at 2 fps); 2,640 views, of which **1,332 encoded** (the rest reused) |
+| Index size on disk | **4.07 MB** (`embeddings.npy` 4.06 MB fp16 [240, 11, 768] + `frames.json` 13 kB + `manifest.json` 2 kB) |
+| Indexing time | **27.3 s** end to end for 2 min of video (model load 10.7 s, decode + preprocess about 7 s, embedding 9.4 s); V1 8.7 s, V2 7.1 s |
+| Search process load | about 17 s (model weights; the index itself loads in < 0.1 s) |
+| Warm query latency | **median 51–58 ms, max 153–175 ms** per query (2 runs, CUDA, after one warm-up). Temporal queries cost the most (3 text encodes) |
+| CPU run | Index built with `--device cpu` (without view reuse, while another job held the GPU): 661 s. Search median 249 ms per query. Answers identical to the GPU run |
+
+**Reproducibility checks run:**
+- `index` and `search` were run as separate processes.
+- The videos were copied under different names (`lobby_cam.mp4`, `X9.mp4`) to another folder and indexed on CPU. The same 5 moments came back under the new IDs.
+  GPU-fp16 and CPU-fp32 embeddings agree at cosine ≥ 0.9997.
+- An unseen query file ("a school bus in a parking lot", "Find a TV screen on a wall.", "Show the parking lot before the bus arrives.")
+  returned plausible frames. The before-query landed at 12.5 s, just before the bus enters at about 13.5 s.
+- `scripts/check_answers.py` passes, and `pytest` passes 7/7.
